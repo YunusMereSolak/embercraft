@@ -31,6 +31,16 @@ public final class ModItems {
 		.effect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 400, 0), 1.0F)
 		.build();
 
+	public static final Item EMBER_CODEX = register(
+		"ember_codex",
+		new EmberCodexItem(
+			new Item.Properties()
+				.fireResistant()
+				.stacksTo(1)
+				.rarity(Rarity.UNCOMMON)
+		)
+	);
+
 	public static final Item EMBER_CRYSTAL = register(
 		"ember_crystal",
 		new TooltipItem(

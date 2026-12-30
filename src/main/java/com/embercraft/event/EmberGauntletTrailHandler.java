@@ -3,6 +3,7 @@ package com.embercraft.event;
 import com.embercraft.mechanics.FireMechanics;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -31,8 +32,11 @@ public final class EmberGauntletTrailHandler {
 	private EmberGauntletTrailHandler() {
 	}
 
+	private static final int MAX_TRAIL_NODES = 256;
+
 	public static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(EmberGauntletTrailHandler::onServerTick);
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ACTIVE_DASHES.remove(handler.player.getUUID()));
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			ACTIVE_DASHES.clear();
 			TRAIL_NODES.clear();
@@ -60,6 +64,9 @@ public final class EmberGauntletTrailHandler {
 				Vec3 pos = player.position();
 				level.sendParticles(ParticleTypes.FLAME, pos.x, pos.y + 0.3, pos.z, 4, 0.2, 0.15, 0.2, 0.03);
 				if (state.ticksLeft % 2 == 0) {
+					if (TRAIL_NODES.size() >= MAX_TRAIL_NODES) {
+						TRAIL_NODES.remove(0);
+					}
 					TRAIL_NODES.add(new TrailNode(level.dimension(), player.getUUID(), pos, FireMechanics.GAUNTLET_TRAIL_NODE_LIFETIME_TICKS));
 				}
 

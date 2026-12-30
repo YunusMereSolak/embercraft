@@ -3,6 +3,8 @@ package com.embercraft.event;
 import com.embercraft.block.ModBlocks;
 import com.embercraft.item.ModItems;
 import com.embercraft.mechanics.FireMechanics;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -26,8 +28,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Provides dynamic torch-like illumination while holding the Phoenix Heart in hand above ground.
- * Immediately extinguishes the light underground or outside the Overworld.
+ * Multiplayer-safe dynamic torch illumination for the Phoenix Heart above ground.
+ * Tracks per-player LightRecords with reference-counted cleanup so one player putting
+ * away their heart never extinguishes another nearby player's overlapping light.
  */
 public final class PhoenixHeartLightHandler {
 	private static final Map<UUID, LightRecord> ACTIVE_LIGHTS = new HashMap<>();
@@ -38,15 +41,15 @@ public final class PhoenixHeartLightHandler {
 
 	public static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(PhoenixHeartLightHandler::onServerTick);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-			LightRecord prev = ACTIVE_LIGHTS.remove(handler.player.getUUID());
-			if (prev != null) {
-				clearPrevious(server, prev);
-			}
-		});
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> clearPlayerLight(server, handler.player.getUUID()));
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> clearPlayerLight(newPlayer.getServer(), oldPlayer.getUUID()));
+		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> clearPlayerLight(player.getServer(), player.getUUID()));
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			for (LightRecord record : ACTIVE_LIGHTS.values()) {
-				clearPrevious(server, record);
+				ServerLevel lvl = server.getLevel(record.dimension);
+				if (lvl != null && lvl.getBlockState(record.pos).is(ModBlocks.PHOENIX_LIGHT)) {
+					lvl.setBlock(record.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+				}
 			}
 			ACTIVE_LIGHTS.clear();
 		});
@@ -67,10 +70,6 @@ public final class PhoenixHeartLightHandler {
 			|| player.getOffhandItem().is(ModItems.PHOENIX_HEART);
 	}
 
-	/**
-	 * Single shared check used by both PhoenixHeartLightHandler and PhoenixLightBlock
-	 * so block ticks and player ticks always agree on the surface boundary (no flickering).
-	 */
 	public static boolean canPlayerIlluminate(ServerLevel level, Player player) {
 		boolean isOverworld = level.dimension() == Level.OVERWORLD;
 		BlockPos eyePos = BlockPos.containing(player.getEyePosition());
@@ -88,14 +87,21 @@ public final class PhoenixHeartLightHandler {
 		);
 	}
 
-	private static void updatePlayerLight(MinecraftServer server, ServerPlayer player) {
+	public static void clearPlayerLight(MinecraftServer server, UUID playerId) {
+		LightRecord prev = ACTIVE_LIGHTS.remove(playerId);
+		if (prev != null && server != null) {
+			clearIfUnshared(server, prev, playerId);
+		}
+	}
+
+	public static void updatePlayerLight(MinecraftServer server, ServerPlayer player) {
 		UUID id = player.getUUID();
 		LightRecord prev = ACTIVE_LIGHTS.get(id);
 
 		if (!isHoldingPhoenixHeart(player) || !player.isAlive()) {
 			if (prev != null) {
-				clearPrevious(server, prev);
 				ACTIVE_LIGHTS.remove(id);
+				clearIfUnshared(server, prev, id);
 			}
 			return;
 		}
@@ -105,8 +111,8 @@ public final class PhoenixHeartLightHandler {
 
 		if (!canPlayerIlluminate(level, player)) {
 			if (prev != null) {
-				clearPrevious(server, prev);
 				ACTIVE_LIGHTS.remove(id);
+				clearIfUnshared(server, prev, id);
 			}
 			if (tickCounter % 20 == 0) {
 				level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 1.2, player.getZ(), 1, 0.25, 0.2, 0.25, 0.01);
@@ -123,7 +129,8 @@ public final class PhoenixHeartLightHandler {
 		}
 
 		if (prev != null && (!prev.dimension.equals(level.dimension()) || !prev.pos.equals(targetPos))) {
-			clearPrevious(server, prev);
+			ACTIVE_LIGHTS.remove(id);
+			clearIfUnshared(server, prev, id);
 		}
 
 		BlockState state = level.getBlockState(targetPos);
@@ -143,7 +150,12 @@ public final class PhoenixHeartLightHandler {
 		}
 	}
 
-	private static void clearPrevious(MinecraftServer server, LightRecord prev) {
+	private static void clearIfUnshared(MinecraftServer server, LightRecord prev, UUID excludedId) {
+		for (Map.Entry<UUID, LightRecord> entry : ACTIVE_LIGHTS.entrySet()) {
+			if (!entry.getKey().equals(excludedId) && entry.getValue().equals(prev)) {
+				return; // Another player is actively illuminating this exact block!
+			}
+		}
 		ServerLevel prevLevel = server.getLevel(prev.dimension);
 		if (prevLevel != null && prevLevel.getBlockState(prev.pos).is(ModBlocks.PHOENIX_LIGHT)) {
 			prevLevel.setBlock(prev.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);

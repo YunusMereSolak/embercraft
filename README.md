@@ -1,6 +1,6 @@
-# Embercraft 2.0
+# Embercraft 2.1
 
-A fire- and phoenix-themed **Minecraft 1.21.1 (Fabric)** mod featuring custom armor, weapons, data-driven enchantments, brazier rituals, alchemy, two custom bosses, a naturally generated 2×2×2 Phoenix Egg, HD 32×32+ animated textures, and custom 3D & HUD animations.
+A fire- and phoenix-themed **Minecraft 1.21.1 (Fabric)** mod featuring authentic **16×16 vanilla-style animated textures**, **18 custom synthesized Ogg Vorbis mob sounds**, an interactive **Embercraft Codex** recipe book, custom armor/weapons, data-driven enchantments, brazier rituals, alchemy, two custom bosses, and an ultra-rare (~1 per 1000×1000 blocks) 2×2×2 Phoenix Egg.
 
 ## Downloads
 
@@ -17,11 +17,12 @@ A fire- and phoenix-themed **Minecraft 1.21.1 (Fabric)** mod featuring custom ar
 - **Ember Brazier Rituals & Automation** — Passive warmth aura (thaws players, melts snow, accelerates actively smelting furnaces by ~33%), 4 catalysts (`Ember Crystal`, `Glowstone Dust`, `Soul Sand/Soil`, `Ember Core`), Comparator signal (`15`/`0`), and Dispenser support.
 - **Fire Alchemy** — Griefing-free throwable **Ember Flask** (6s burning zone) and brewable **Fireborn** potion (Strength + Haste when interacting with fire/lava/hot blocks).
 - **2×2×2 Natural Phoenix Egg, Final Boss Phoenix & Phoenix Heart**
-  - Giant sculpted 2×2×2 egg generated on the Overworld surface (blast-resistant, never underwater, always drops 1 item when broken).
+  - Giant sculpted 2×2×2 egg generated deterministically at most once per **62×62 chunks (~1000×1000 blocks)** on the Overworld surface (blast-resistant, never underwater, always drops 1 item when broken).
   - Drop the egg into **surface Overworld lava under the open sky** to awaken the **Phoenix** (360 HP × 2 lives).
+  - Continuously flies in combat; if every nearby player enters an enclosed shelter/cave or leaves the area, glides to an **unreachable elevated perch** and waits until provoked or a player emerges.
   - On its first fatal blow, the Phoenix performs an **80-tick Rebirth from the Ashes** animation and rises stronger (`Reborn Phoenix`). Defeating it a second time guarantees the **Phoenix Heart**.
   - Holding the **Phoenix Heart** radiates torch-like dynamic light (`level 15`) and Fire Resistance above ground; it dims and goes dormant underground or outside the Overworld.
-- **Advancements, HD Art & Custom Animations** — 10-node advancement tree, 32×32/128×128 animated `.mcmeta` textures, Totem-style charm rescue screen animation, Phoenix rebirth flash, and crosshair cooldown/charge bars.
+- **Embercraft Codex, 16×16 Art, Custom Audio & Animations** — Interactive in-game recipe book (`Book + Ember Crystal`), vanilla recipe-book unlocks, Jappa-era 16×16 animated `.mcmeta` textures, 18 original synthesized `.ogg` Vorbis mob sounds, and rebuilt multi-joint 3D mob animations (3-segment Phoenix wings, hinged beak, perched fold, sentinel strafing, sovereign slam wind-up).
 
 ## Installation
 
@@ -35,7 +36,7 @@ A fire- and phoenix-themed **Minecraft 1.21.1 (Fabric)** mod featuring custom ar
 ./gradlew test build runGametest
 ```
 
-Requires Java 21+. Tested on Minecraft 1.21.1 with Fabric API `0.116.19+1.21.1` (all JUnit, asset/data validation, and 9/9 Fabric GameTests passing).
+Requires Java 21+. Tested on Minecraft 1.21.1 with Fabric API `0.116.19+1.21.1` (16×16 art check, 18 Ogg Vorbis checks, dedicated-server isolation, EN/TR parity, and **12/12 Fabric GameTests** including multiplayer scenarios passing).
 
 ## Owners
 

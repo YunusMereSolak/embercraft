@@ -84,6 +84,10 @@ public final class FireMechanics {
 	public static final int SURFACE_LEVEL_TOLERANCE = 6;
 	public static final int PHOENIX_HEART_MIN_SKY_LIGHT = 6;
 
+	// Ultra-rare Phoenix Egg spacing: 62x62 chunks = 992x992 blocks (~1000x1000)
+	public static final int PHOENIX_EGG_REGION_CHUNKS = 62;
+	public static final int PHOENIX_EGG_REGION_PADDING = 4;
+
 	private FireMechanics() {
 	}
 
@@ -157,6 +161,63 @@ public final class FireMechanics {
 	public static boolean canPhoenixHeartIlluminate(boolean isOverworld, boolean canSeeSky, int skyLight, int posY, int seaLevel) {
 		return isOverworld && posY >= (seaLevel - SURFACE_LEVEL_TOLERANCE)
 			&& (canSeeSky || skyLight >= PHOENIX_HEART_MIN_SKY_LIGHT);
+	}
+
+	/**
+	 * Deterministic SplitMix64 mixing selecting exactly ONE target chunk per ~1000x1000 block
+	 * region (62x62 chunks = 992x992 blocks) for natural Phoenix Egg generation.
+	 */
+	public static int[] computePhoenixEggRegionChunk(long worldSeed, int regionX, int regionZ) {
+		long z = worldSeed ^ (regionX * 0x9E3779B97F4A7C15L) ^ (regionZ * 0xBF58476D1CE4E5B9L);
+		z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+		z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+		z = z ^ (z >>> 31);
+
+		long z2 = z ^ 0xD6E8FEB86659FD93L;
+		z2 = (z2 ^ (z2 >>> 30)) * 0xBF58476D1CE4E5B9L;
+		z2 = (z2 ^ (z2 >>> 27)) * 0x94D049BB133111EBL;
+		z2 = z2 ^ (z2 >>> 31);
+
+		int span = PHOENIX_EGG_REGION_CHUNKS - PHOENIX_EGG_REGION_PADDING * 2;
+		int localX = PHOENIX_EGG_REGION_PADDING + (int) Math.floorMod(z, span);
+		int localZ = PHOENIX_EGG_REGION_PADDING + (int) Math.floorMod(z2, span);
+		return new int[] {
+			regionX * PHOENIX_EGG_REGION_CHUNKS + localX,
+			regionZ * PHOENIX_EGG_REGION_CHUNKS + localZ
+		};
+	}
+
+	/**
+	 * Returns true ONLY for the single chosen chunk inside its 62x62-chunk (~1000x1000 block) region.
+	 */
+	public static boolean isPhoenixEggTargetChunk(long worldSeed, int chunkX, int chunkZ) {
+		int regionX = Math.floorDiv(chunkX, PHOENIX_EGG_REGION_CHUNKS);
+		int regionZ = Math.floorDiv(chunkZ, PHOENIX_EGG_REGION_CHUNKS);
+		int[] target = computePhoenixEggRegionChunk(worldSeed, regionX, regionZ);
+		return chunkX == target[0] && chunkZ == target[1];
+	}
+
+	/**
+	 * Determines whether a player is sheltered/enclosed inside a building or cave
+	 * where the aerial Phoenix cannot reach them cleanly.
+	 */
+	public static boolean isPlayerEnclosed(boolean canSeeSky, boolean hasRoofOverhead, int skyLight, int enclosedHorizontalSides) {
+		if (hasRoofOverhead) {
+			return true;
+		}
+		if (canSeeSky) {
+			return false;
+		}
+		return skyLight <= 7 || enclosedHorizontalSides >= 2;
+	}
+
+	/**
+	 * Determines whether a perch position is safely elevated/distant enough
+	 * to keep the Phoenix out of easy melee reach while waiting.
+	 */
+	public static boolean isPerchUnreachable(double perchY, double referenceY, double horizontalDist) {
+		double dy = perchY - referenceY;
+		return dy >= 8.0 || (dy >= 4.0 && horizontalDist >= 14.0);
 	}
 
 	/**

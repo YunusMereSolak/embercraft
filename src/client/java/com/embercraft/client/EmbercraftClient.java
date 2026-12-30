@@ -9,7 +9,9 @@ import com.embercraft.client.renderer.EmberArrowRenderer;
 import com.embercraft.client.renderer.EmberPoolRenderer;
 import com.embercraft.client.renderer.EmberSovereignRenderer;
 import com.embercraft.client.renderer.PhoenixRenderer;
+import com.embercraft.client.screen.EmberCodexScreen;
 import com.embercraft.entity.ModEntities;
+import com.embercraft.item.EmberCodexItem;
 import com.embercraft.item.ModItems;
 import com.embercraft.mechanics.FireMechanics;
 import com.embercraft.network.ModNetworking;
@@ -50,6 +52,10 @@ public class EmbercraftClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(ModNetworking.PhoenixRebirthPayload.TYPE, (payload, context) ->
 			context.client().execute(() -> ClientAnimationState.triggerPhoenixRebirth(payload.x(), payload.y(), payload.z(), payload.stage()))
 		);
+
+		// Embercraft Codex client screen opener (dedicated-server safe)
+		EmberCodexItem.CLIENT_OPEN_CODEX = player ->
+			net.minecraft.client.Minecraft.getInstance().setScreen(new EmberCodexScreen());
 
 		// Client animation tick, disconnect reset & HUD overlay
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ClientAnimationState.tick());

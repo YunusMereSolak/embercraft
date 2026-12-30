@@ -94,6 +94,50 @@ class FireMechanicsTest {
 	}
 
 	@Test
+	void phoenixEggSpawnsAtMostOncePerThousandBlockRegion() {
+		long seed = 42424242L;
+		int regionSize = FireMechanics.PHOENIX_EGG_REGION_CHUNKS;
+		assertTrue(regionSize * 16 >= 960 && regionSize * 16 <= 1040, "Region should be ~1000x1000 blocks");
+
+		int hits = 0;
+		for (int cx = 0; cx < regionSize; cx++) {
+			for (int cz = 0; cz < regionSize; cz++) {
+				if (FireMechanics.isPhoenixEggTargetChunk(seed, cx, cz)) {
+					hits++;
+				}
+			}
+		}
+		assertEquals(1, hits, "Exactly 1 chunk per ~1000x1000 region must be chosen for Phoenix Egg");
+
+		// Deterministic and works for negative region coordinates too
+		int negHits = 0;
+		for (int cx = -regionSize; cx < 0; cx++) {
+			for (int cz = -regionSize; cz < 0; cz++) {
+				if (FireMechanics.isPhoenixEggTargetChunk(seed, cx, cz)) {
+					negHits++;
+				}
+			}
+		}
+		assertEquals(1, negHits, "Negative region (-1, -1) must also choose exactly 1 chunk");
+
+		int[] a = FireMechanics.computePhoenixEggRegionChunk(seed, 0, 0);
+		int[] b = FireMechanics.computePhoenixEggRegionChunk(seed, 1, 0);
+		assertNotEquals(a[0], b[0]);
+	}
+
+	@Test
+	void phoenixEnclosedAndPerchChecksBehaveCorrectly() {
+		assertFalse(FireMechanics.isPlayerEnclosed(true, false, 15, 0));
+		assertTrue(FireMechanics.isPlayerEnclosed(false, true, 12, 0));
+		assertTrue(FireMechanics.isPlayerEnclosed(false, false, 4, 0));
+		assertTrue(FireMechanics.isPlayerEnclosed(false, false, 10, 3));
+
+		assertTrue(FireMechanics.isPerchUnreachable(80.0, 64.0, 5.0));
+		assertTrue(FireMechanics.isPerchUnreachable(70.0, 64.0, 16.0));
+		assertFalse(FireMechanics.isPerchUnreachable(66.0, 64.0, 5.0));
+	}
+
+	@Test
 	void emberCrystalFuelSupportsSixteenSmelts() {
 		assertEquals(16, FireMechanics.computeSmeltableItems(EmbercraftMod.EMBER_CRYSTAL_BURN_TIME));
 		assertEquals(0, FireMechanics.computeSmeltableItems(0));

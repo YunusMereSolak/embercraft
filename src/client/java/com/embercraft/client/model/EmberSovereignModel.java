@@ -13,57 +13,75 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
+/**
+ * Rebuilt towering Ember Sovereign model with floating crown/horns, breathing furnace chest,
+ * 2-joint articulated arms, and distinct Flame Wave / Ring Slam / Summon / Melee animations.
+ */
 public class EmberSovereignModel extends EntityModel<EmberSovereignEntity> {
 	private final ModelPart root;
+	private final ModelPart torso;
 	private final ModelPart head;
+	private final ModelPart crown;
 	private final ModelPart rightArm;
+	private final ModelPart rightForearm;
 	private final ModelPart leftArm;
+	private final ModelPart leftForearm;
 	private final ModelPart rightLeg;
 	private final ModelPart leftLeg;
-	private final ModelPart crown;
 
 	public EmberSovereignModel(ModelPart root) {
 		this.root = root;
-		this.head = root.getChild("head");
+		this.torso = root.getChild("torso");
+		this.head = this.torso.getChild("head");
 		this.crown = this.head.getChild("crown");
-		this.rightArm = root.getChild("right_arm");
-		this.leftArm = root.getChild("left_arm");
+		this.rightArm = this.torso.getChild("right_arm");
+		this.rightForearm = this.rightArm.getChild("right_forearm");
+		this.leftArm = this.torso.getChild("left_arm");
+		this.leftForearm = this.leftArm.getChild("left_forearm");
 		this.rightLeg = root.getChild("right_leg");
 		this.leftLeg = root.getChild("left_leg");
 	}
 
 	public static LayerDefinition createBodyLayer() {
 		MeshDefinition mesh = new MeshDefinition();
-		PartDefinition part = mesh.getRoot();
+		PartDefinition root = mesh.getRoot();
 
-		PartDefinition head = part.addOrReplaceChild("head", CubeListBuilder.create()
+		PartDefinition torso = root.addOrReplaceChild("torso", CubeListBuilder.create()
+			.texOffs(0, 20).addBox(-7.5F, -18.0F, -5.0F, 15.0F, 18.0F, 10.0F, new CubeDeformation(0.3F)),
+			PartPose.offset(0.0F, 6.0F, 0.0F));
+
+		PartDefinition head = torso.addOrReplaceChild("head", CubeListBuilder.create()
 			.texOffs(0, 0).addBox(-5.0F, -10.0F, -5.0F, 10.0F, 10.0F, 10.0F),
-			PartPose.offset(0.0F, -12.0F, 0.0F));
+			PartPose.offset(0.0F, -18.0F, 0.0F));
 
 		head.addOrReplaceChild("crown", CubeListBuilder.create()
-			.texOffs(40, 0).addBox(-6.0F, -15.0F, -1.5F, 3.0F, 6.0F, 3.0F)
-			.texOffs(40, 0).addBox(3.0F, -15.0F, -1.5F, 3.0F, 6.0F, 3.0F)
-			.texOffs(52, 0).addBox(-2.0F, -16.5F, -2.0F, 4.0F, 7.0F, 4.0F),
+			.texOffs(40, 0).addBox(-7.0F, -15.5F, -1.5F, 3.0F, 7.0F, 3.0F)
+			.texOffs(40, 0).addBox(4.0F, -15.5F, -1.5F, 3.0F, 7.0F, 3.0F)
+			.texOffs(52, 0).addBox(-2.0F, -17.5F, -2.0F, 4.0F, 8.0F, 4.0F),
 			PartPose.ZERO);
 
-		part.addOrReplaceChild("body", CubeListBuilder.create()
-			.texOffs(0, 20).addBox(-7.5F, 0.0F, -5.0F, 15.0F, 18.0F, 10.0F, new CubeDeformation(0.3F)),
-			PartPose.offset(0.0F, -12.0F, 0.0F));
+		PartDefinition rArm = torso.addOrReplaceChild("right_arm", CubeListBuilder.create()
+			.texOffs(50, 20).addBox(-6.5F, -2.0F, -3.5F, 6.5F, 9.5F, 7.0F)
+			.texOffs(76, 20).addBox(-7.5F, -4.0F, -4.5F, 8.0F, 4.5F, 9.0F),
+			PartPose.offset(-7.8F, -16.0F, 0.0F));
+		rArm.addOrReplaceChild("right_forearm", CubeListBuilder.create()
+			.texOffs(50, 38).addBox(-3.0F, 0.0F, -3.2F, 6.0F, 10.5F, 6.4F),
+			PartPose.offset(-3.2F, 7.5F, 0.0F));
 
-		part.addOrReplaceChild("right_arm", CubeListBuilder.create()
-			.texOffs(50, 20).addBox(-6.0F, -2.0F, -3.5F, 6.0F, 19.0F, 7.0F),
-			PartPose.offset(-7.8F, -10.0F, 0.0F));
+		PartDefinition lArm = torso.addOrReplaceChild("left_arm", CubeListBuilder.create()
+			.texOffs(50, 20).mirror().addBox(0.0F, -2.0F, -3.5F, 6.5F, 9.5F, 7.0F)
+			.texOffs(76, 20).mirror().addBox(-0.5F, -4.0F, -4.5F, 8.0F, 4.5F, 9.0F),
+			PartPose.offset(7.8F, -16.0F, 0.0F));
+		lArm.addOrReplaceChild("left_forearm", CubeListBuilder.create()
+			.texOffs(50, 38).mirror().addBox(-3.0F, 0.0F, -3.2F, 6.0F, 10.5F, 6.4F),
+			PartPose.offset(3.2F, 7.5F, 0.0F));
 
-		part.addOrReplaceChild("left_arm", CubeListBuilder.create()
-			.texOffs(50, 20).mirror().addBox(0.0F, -2.0F, -3.5F, 6.0F, 19.0F, 7.0F),
-			PartPose.offset(7.8F, -10.0F, 0.0F));
-
-		part.addOrReplaceChild("right_leg", CubeListBuilder.create()
-			.texOffs(0, 48).addBox(-3.0F, 0.0F, -3.0F, 6.0F, 18.0F, 6.0F),
+		root.addOrReplaceChild("right_leg", CubeListBuilder.create()
+			.texOffs(0, 48).addBox(-3.2F, 0.0F, -3.2F, 6.4F, 18.0F, 6.4F),
 			PartPose.offset(-4.0F, 6.0F, 0.0F));
 
-		part.addOrReplaceChild("left_leg", CubeListBuilder.create()
-			.texOffs(0, 48).mirror().addBox(-3.0F, 0.0F, -3.0F, 6.0F, 18.0F, 6.0F),
+		root.addOrReplaceChild("left_leg", CubeListBuilder.create()
+			.texOffs(0, 48).mirror().addBox(-3.2F, 0.0F, -3.2F, 6.4F, 18.0F, 6.4F),
 			PartPose.offset(4.0F, 6.0F, 0.0F));
 
 		return LayerDefinition.create(mesh, 128, 128);
@@ -73,20 +91,69 @@ public class EmberSovereignModel extends EntityModel<EmberSovereignEntity> {
 	public void setupAnim(EmberSovereignEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
 		this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
 		this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
-		this.crown.y = entity.isEnraged() ? Mth.sin(ageInTicks * 0.25F) * 0.8F - 1.0F : 0.0F;
 
-		int anim = entity.getAttackAnimTicks();
-		if (anim > 0) {
-			float slam = Mth.sin((anim / 20.0F) * Mth.PI);
-			this.rightArm.xRot = -2.2F * slam;
-			this.leftArm.xRot = -2.2F * slam;
-		} else {
-			this.rightArm.xRot = Mth.cos(limbSwing * 0.55F + Mth.PI) * 0.9F * limbSwingAmount;
-			this.leftArm.xRot = Mth.cos(limbSwing * 0.55F) * 0.9F * limbSwingAmount;
-		}
+		boolean enraged = entity.isEnraged();
+		this.crown.y = enraged ? -1.4F + Mth.sin(ageInTicks * 0.25F) * 0.85F : Mth.sin(ageInTicks * 0.08F) * 0.25F;
+		this.crown.yRot = enraged ? ageInTicks * 0.08F : 0.0F;
+
+		this.torso.y = 6.0F + Mth.sin(ageInTicks * 0.09F) * 0.5F;
+		this.torso.yRot = Mth.sin(limbSwing * 0.55F) * 0.14F * limbSwingAmount;
+		this.torso.xRot = enraged ? 0.09F : 0.03F;
 
 		this.rightLeg.xRot = Mth.cos(limbSwing * 0.55F) * 0.85F * limbSwingAmount;
 		this.leftLeg.xRot = Mth.cos(limbSwing * 0.55F + Mth.PI) * 0.85F * limbSwingAmount;
+		this.rightArm.xRot = Mth.cos(limbSwing * 0.55F + Mth.PI) * 0.8F * limbSwingAmount;
+		this.leftArm.xRot = Mth.cos(limbSwing * 0.55F) * 0.8F * limbSwingAmount;
+		this.rightArm.zRot = 0.12F;
+		this.leftArm.zRot = -0.12F;
+		this.rightForearm.xRot = -0.35F;
+		this.leftForearm.xRot = -0.35F;
+
+		int state = entity.getAnimState();
+		int anim = entity.getAttackAnimTicks();
+		if (anim <= 0) {
+			return;
+		}
+		switch (state) {
+			case EmberSovereignEntity.ANIM_RING_SLAM -> {
+				// 0..8 ticks wind-up (ticks 24..16), then heavy slam down!
+				float t = 1.0F - (anim / 24.0F);
+				if (t < 0.35F) {
+					float raise = t / 0.35F;
+					this.rightArm.xRot = -2.65F * raise;
+					this.leftArm.xRot = -2.65F * raise;
+					this.torso.xRot = -0.25F * raise;
+				} else {
+					float slam = Mth.sin(((t - 0.35F) / 0.65F) * Mth.PI);
+					this.rightArm.xRot = -2.65F + slam * 2.25F;
+					this.leftArm.xRot = -2.65F + slam * 2.25F;
+					this.torso.xRot = 0.42F * slam;
+					this.torso.y = 6.0F + 2.5F * slam;
+				}
+			}
+			case EmberSovereignEntity.ANIM_FLAME_WAVE -> {
+				float p = Mth.sin((anim / 18.0F) * Mth.PI);
+				this.rightArm.xRot = -1.55F * p;
+				this.leftArm.xRot = -1.55F * p;
+				this.rightArm.zRot = -0.35F * p;
+				this.leftArm.zRot = 0.35F * p;
+				this.torso.xRot = 0.18F * p;
+			}
+			case EmberSovereignEntity.ANIM_SUMMON -> {
+				float p = Mth.sin((anim / 22.0F) * Mth.PI);
+				this.rightArm.zRot = 1.25F * p;
+				this.leftArm.zRot = -1.25F * p;
+				this.head.xRot = -0.35F * p;
+			}
+			case EmberSovereignEntity.ANIM_MELEE -> {
+				float p = Mth.sin((anim / 16.0F) * Mth.PI);
+				this.torso.yRot = -0.45F * p;
+				this.rightArm.xRot = -2.1F * p;
+				this.rightForearm.xRot = -0.6F * p;
+			}
+			default -> {
+			}
+		}
 	}
 
 	@Override

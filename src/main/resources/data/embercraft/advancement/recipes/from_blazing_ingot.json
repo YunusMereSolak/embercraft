@@ -1,0 +1,33 @@
+{
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "embercraft:blazing_ingot"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "embercraft:blazing_block",
+      "embercraft:blazing_ingot_from_blazing_block",
+      "embercraft:inferno_blade",
+      "embercraft:ember_pickaxe",
+      "embercraft:cinder_hammer",
+      "embercraft:ember_bow",
+      "embercraft:ember_staff",
+      "embercraft:ember_gauntlet",
+      "embercraft:flame_charm",
+      "embercraft:ember_helmet",
+      "embercraft:ember_chestplate",
+      "embercraft:ember_leggings",
+      "embercraft:ember_boots"
+    ]
+  }
+}

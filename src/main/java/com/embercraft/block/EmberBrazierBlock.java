@@ -6,6 +6,7 @@ import com.embercraft.entity.ModEntities;
 import com.embercraft.event.EmberArmorHandler;
 import com.embercraft.item.ModItems;
 import com.embercraft.mechanics.FireMechanics;
+import com.embercraft.sound.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -304,8 +305,8 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 		boss.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, summoner != null ? summoner.getYRot() + 180.0F : 0.0F, 0.0F);
 		level.addFreshEntity(boss);
 
-		level.playSound(null, pos, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.8F, 0.85F);
-		level.playSound(null, pos, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 1.0F, 0.9F);
+		level.playSound(null, pos, ModSounds.EMBER_SOVEREIGN_ROAR, SoundSource.HOSTILE, 1.3F, 0.9F);
+		level.playSound(null, pos, ModSounds.EMBER_SOVEREIGN_SLAM, SoundSource.HOSTILE, 1.1F, 0.85F);
 		for (int y = 0; y < 8; y++) {
 			level.sendParticles(ParticleTypes.FLAME, spawnPos.x, spawnPos.y + y * 0.5, spawnPos.z, 12, 0.5, 0.2, 0.5, 0.06);
 		}

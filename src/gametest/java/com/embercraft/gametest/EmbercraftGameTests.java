@@ -11,6 +11,7 @@ import com.embercraft.entity.EmberSovereignEntity;
 import com.embercraft.entity.ModEntities;
 import com.embercraft.entity.PhoenixEntity;
 import com.embercraft.event.EmberArmorHandler;
+import com.embercraft.event.PhoenixHeartLightHandler;
 import com.embercraft.item.CinderHammerItem;
 import com.embercraft.item.EmberGauntletItem;
 import com.embercraft.item.EmberStaffItem;
@@ -18,6 +19,7 @@ import com.embercraft.item.FlameCharmItem;
 import com.embercraft.item.InfernoBladeItem;
 import com.embercraft.item.ModItems;
 import com.embercraft.mechanics.FireMechanics;
+import com.embercraft.sound.ModSounds;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.registry.FuelRegistry;
@@ -26,6 +28,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -386,6 +389,8 @@ public class EmbercraftGameTests implements FabricGameTest {
 			assertTrue(helper, level.getRecipeManager().byKey(EmbercraftMod.id(name)).isPresent(),
 				"Missing loaded recipe: embercraft:" + name);
 		}
+		assertTrue(helper, level.getRecipeManager().byKey(EmbercraftMod.id("ember_codex")).isPresent(),
+			"Missing loaded recipe: embercraft:ember_codex");
 
 		BlockPos absPos = helper.absolutePos(new BlockPos(2, 2, 2));
 		List<ItemStack> oreDrops = Block.getDrops(
@@ -394,6 +399,111 @@ public class EmbercraftGameTests implements FabricGameTest {
 		assertTrue(helper, oreDrops.stream().anyMatch(s -> s.is(ModItems.EMBER_CRYSTAL)),
 			"ember_ore must drop ember_crystal when mined with iron pickaxe");
 
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void emberCodexAndCustomSoundsRegistered(GameTestHelper helper) {
+		assertTrue(helper, BuiltInRegistries.ITEM.containsKey(EmbercraftMod.id("ember_codex")), "ember_codex missing");
+		assertTrue(helper, BuiltInRegistries.SOUND_EVENT.containsKey(ModSounds.CINDER_SENTINEL_AMBIENT.getLocation()), "sentinel ambient sound missing");
+		assertTrue(helper, BuiltInRegistries.SOUND_EVENT.containsKey(ModSounds.CINDER_SENTINEL_QUENCH.getLocation()), "sentinel quench sound missing");
+		assertTrue(helper, BuiltInRegistries.SOUND_EVENT.containsKey(ModSounds.EMBER_SOVEREIGN_ROAR.getLocation()), "sovereign roar sound missing");
+		assertTrue(helper, BuiltInRegistries.SOUND_EVENT.containsKey(ModSounds.EMBER_SOVEREIGN_SLAM.getLocation()), "sovereign slam sound missing");
+		assertTrue(helper, BuiltInRegistries.SOUND_EVENT.containsKey(ModSounds.PHOENIX_FLAP.getLocation()), "phoenix flap sound missing");
+		assertTrue(helper, BuiltInRegistries.SOUND_EVENT.containsKey(ModSounds.PHOENIX_SCREECH.getLocation()), "phoenix screech sound missing");
+		assertTrue(helper, BuiltInRegistries.SOUND_EVENT.containsKey(ModSounds.PHOENIX_REBIRTH_COLLAPSE.getLocation()), "phoenix collapse sound missing");
+		assertTrue(helper, BuiltInRegistries.SOUND_EVENT.containsKey(ModSounds.PHOENIX_REBIRTH_CHARGE.getLocation()), "phoenix charge sound missing");
+		assertTrue(helper, BuiltInRegistries.SOUND_EVENT.containsKey(ModSounds.PHOENIX_REBIRTH_BURST.getLocation()), "phoenix burst sound missing");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void multiplayerPhoenixFlightAndPerchBehavior(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// Build a stone enclosure around player 1 (roof + 4 walls)
+		BlockPos p1Rel = new BlockPos(2, 2, 2);
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				helper.setBlock(p1Rel.offset(dx, 3, dz), Blocks.STONE.defaultBlockState());
+				if (Math.abs(dx) == 1 || Math.abs(dz) == 1) {
+					helper.setBlock(p1Rel.offset(dx, 0, dz), Blocks.STONE.defaultBlockState());
+					helper.setBlock(p1Rel.offset(dx, 1, dz), Blocks.STONE.defaultBlockState());
+					helper.setBlock(p1Rel.offset(dx, 2, dz), Blocks.STONE.defaultBlockState());
+				}
+			}
+		}
+
+		Player p1 = helper.makeMockPlayer(GameType.SURVIVAL);
+		Vec3 p1Pos = Vec3.atBottomCenterOf(helper.absolutePos(p1Rel));
+		p1.setPos(p1Pos.x, p1Pos.y, p1Pos.z);
+		level.addFreshEntity(p1);
+
+		Player p2 = helper.makeMockPlayer(GameType.SURVIVAL);
+		Vec3 p2Pos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, 8)));
+		p2.setPos(p2Pos.x, p2Pos.y, p2Pos.z);
+		level.addFreshEntity(p2);
+
+		assertTrue(helper, PhoenixEntity.isPlayerEnclosed(level, p1), "Player 1 inside stone box must be detected as enclosed");
+		assertTrue(helper, !PhoenixEntity.isPlayerEnclosed(level, p2), "Player 2 under open sky must NOT be enclosed");
+
+		PhoenixEntity phoenix = ModEntities.PHOENIX.create(level);
+		assertTrue(helper, phoenix != null, "PhoenixEntity failed to create");
+		Vec3 startPos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 10, 6)));
+		phoenix.moveTo(startPos.x, startPos.y, startPos.z, 0.0F, 0.0F);
+		level.addFreshEntity(phoenix);
+
+		// While p2 is outdoors, Phoenix MUST keep flying and target p2 (NOT p1!)
+		phoenix.aiStep();
+		assertTrue(helper, !phoenix.isPerched() && !phoenix.isSeekingPerch(), "Phoenix must keep flying while an exposed player exists");
+		assertTrue(helper, phoenix.getTarget() == p2, "Phoenix must target exposed Player 2 instead of enclosed Player 1");
+
+		// Now enclose p2 (move into shelter with p1) -> Phoenix must seek an unreachable perch!
+		p2.setPos(p1Pos.x, p1Pos.y, p1Pos.z);
+		phoenix.aiStep();
+		assertTrue(helper, phoenix.isSeekingPerch() || phoenix.isPerched(), "Phoenix must seek an unreachable perch when ALL players are enclosed");
+		assertTrue(helper, phoenix.getPerchTarget() != null && phoenix.getPerchTarget().y >= p1Pos.y + 8.0,
+			"Perch target must be safely elevated/unreachable");
+
+		// Player 1 steps outdoors -> Phoenix wakes up and resumes flight immediately!
+		p1.setPos(p2Pos.x, p2Pos.y, p2Pos.z);
+		phoenix.aiStep();
+		assertTrue(helper, !phoenix.isPerched() && !phoenix.isSeekingPerch(), "Phoenix must resume flying when a player exits shelter");
+
+		p1.discard();
+		p2.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void multiplayerGauntletAndBrazierCoop(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Player p1 = helper.makeMockPlayer(GameType.SURVIVAL);
+		Player p2 = helper.makeMockPlayer(GameType.SURVIVAL);
+		Vec3 pos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 2, 4)));
+		p1.setPos(pos.x, pos.y, pos.z);
+		p2.setPos(pos.x + 1.0, pos.y, pos.z);
+		level.addFreshEntity(p1);
+		level.addFreshEntity(p2);
+
+		ItemStack g1 = new ItemStack(ModItems.EMBER_GAUNTLET);
+		ItemStack g2 = new ItemStack(ModItems.EMBER_GAUNTLET);
+		EmberGauntletItem.performDash(level, p1, g1);
+		EmberGauntletItem.performDash(level, p2, g2);
+		assertTrue(helper, EmberGauntletItem.getCharge(g1) == FireMechanics.GAUNTLET_MAX_CHARGE - 1, "P1 gauntlet charge decremented");
+		assertTrue(helper, EmberGauntletItem.getCharge(g2) == FireMechanics.GAUNTLET_MAX_CHARGE - 1, "P2 gauntlet charge decremented");
+
+		BlockPos brazierRel = new BlockPos(4, 2, 6);
+		helper.setBlock(brazierRel, ModBlocks.EMBER_BRAZIER.defaultBlockState());
+		EmberBrazierBlock.triggerSolarFlare(level, helper.absolutePos(brazierRel));
+		assertTrue(helper, p1.hasEffect(MobEffects.FIRE_RESISTANCE) && p2.hasEffect(MobEffects.FIRE_RESISTANCE),
+			"Solar Flare must buff ALL nearby players in multiplayer");
+
+		// Verify PhoenixHeartLightHandler helper handles real ServerPlayer safety (no crash on null/clear)
+		PhoenixHeartLightHandler.clearPlayerLight(level.getServer(), p1.getUUID());
+		PhoenixHeartLightHandler.clearPlayerLight(level.getServer(), p2.getUUID());
+
+		p1.discard();
+		p2.discard();
 		helper.succeed();
 	}
 

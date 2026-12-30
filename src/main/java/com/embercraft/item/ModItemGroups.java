@@ -17,6 +17,7 @@ public final class ModItemGroups {
 			.icon(() -> new ItemStack(ModItems.PHOENIX_HEART))
 			.title(Component.translatable("itemGroup.embercraft"))
 			.displayItems((params, output) -> {
+				output.accept(ModItems.EMBER_CODEX);
 				output.accept(ModBlocks.EMBER_ORE);
 				output.accept(ModBlocks.DEEPSLATE_EMBER_ORE);
 				output.accept(ModBlocks.BLAZING_BLOCK);

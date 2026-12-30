@@ -6,6 +6,8 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -29,6 +31,7 @@ class ModAssetsAndDataTest {
 	);
 
 	private static final List<String> ITEM_IDS = List.of(
+		"ember_codex",
 		"ember_crystal",
 		"blazing_ingot",
 		"ember_core",
@@ -92,6 +95,74 @@ class ModAssetsAndDataTest {
 	}
 
 	@Test
+	void everyBlockAndItemTextureIsStrictly16x16PerFrame() throws IOException {
+		for (String sub : List.of("textures/block", "textures/item")) {
+			Path dir = ASSETS.resolve(sub);
+			try (Stream<Path> paths = Files.walk(dir)) {
+				List<Path> pngs = paths.filter(p -> p.toString().endsWith(".png")).toList();
+				assertFalse(pngs.isEmpty(), "Expected PNG files in " + dir);
+				for (Path png : pngs) {
+					int[] dims = readPngDimensions(png);
+					assertEquals(16, dims[0], "Texture width must be 16px: " + png + " (was " + dims[0] + ")");
+					boolean hasMcmeta = Files.exists(Path.of(png.toString() + ".mcmeta"));
+					if (hasMcmeta) {
+						assertTrue(dims[1] >= 16 && dims[1] % 16 == 0,
+							"Animated texture height must be multiple of 16px: " + png + " (was " + dims[1] + ")");
+					} else {
+						assertEquals(16, dims[1], "Static texture height must be 16px: " + png + " (was " + dims[1] + ")");
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	void customSynthesizedSoundsAreValidOggVorbisWithSubtitles() throws IOException {
+		Path soundsJsonPath = ASSETS.resolve("sounds.json");
+		assertTrue(Files.exists(soundsJsonPath), "Missing sounds.json");
+		JsonObject sounds = JsonParser.parseString(Files.readString(soundsJsonPath)).getAsJsonObject();
+		assertEquals(18, sounds.size(), "Expected 18 custom synthesized sound events");
+
+		JsonObject en = JsonParser.parseString(Files.readString(ASSETS.resolve("lang/en_us.json"))).getAsJsonObject();
+		JsonObject tr = JsonParser.parseString(Files.readString(ASSETS.resolve("lang/tr_tr.json"))).getAsJsonObject();
+
+		for (Map.Entry<String, JsonElement> entry : sounds.entrySet()) {
+			JsonObject obj = entry.getValue().getAsJsonObject();
+			String subtitle = obj.get("subtitle").getAsString();
+			assertTrue(en.has(subtitle), "Missing EN subtitle for " + subtitle);
+			assertTrue(tr.has(subtitle), "Missing TR subtitle for " + subtitle);
+
+			for (JsonElement sEl : obj.getAsJsonArray("sounds")) {
+				String ref = sEl.getAsString();
+				assertTrue(ref.startsWith("embercraft:"), "Sound must belong to embercraft namespace: " + ref);
+				String rel = ref.substring("embercraft:".length());
+				Path ogg = ASSETS.resolve("sounds/" + rel + ".ogg");
+				assertTrue(Files.exists(ogg), "Missing Ogg Vorbis file: " + ogg);
+				byte[] bytes = Files.readAllBytes(ogg);
+				assertTrue(bytes.length > 1024, "Ogg file suspiciously small: " + ogg);
+				String header = new String(bytes, 0, 4, StandardCharsets.ISO_8859_1);
+				assertEquals("OggS", header, "Invalid Ogg container header: " + ogg);
+				String prefix = new String(bytes, 0, Math.min(bytes.length, 64), StandardCharsets.ISO_8859_1);
+				assertTrue(prefix.contains("\u0001vorbis"), "Ogg file must be Vorbis encoded: " + ogg);
+			}
+		}
+	}
+
+	@Test
+	void mainSourceSetContainsZeroClientImportsForDedicatedServerSafety() throws IOException {
+		Path mainSrc = Path.of("src/main/java");
+		try (Stream<Path> paths = Files.walk(mainSrc)) {
+			List<Path> javaFiles = paths.filter(p -> p.toString().endsWith(".java")).toList();
+			assertFalse(javaFiles.isEmpty());
+			for (Path file : javaFiles) {
+				String text = Files.readString(file);
+				assertFalse(text.contains("net.minecraft.client."), "Dedicated-server unsafe client import in " + file);
+				assertFalse(text.contains("com.embercraft.client."), "Dedicated-server unsafe client class ref in " + file);
+			}
+		}
+	}
+
+	@Test
 	void everyBlockHasBlockstateModelsTexturesAndLootTable() throws IOException {
 		for (String blockId : BLOCK_IDS) {
 			Path blockstatePath = ASSETS.resolve("blockstates/" + blockId + ".json");
@@ -122,7 +193,7 @@ class ModAssetsAndDataTest {
 	}
 
 	@Test
-	void entityLootEnchantmentsAdvancementsAndExtraTexturesExist() throws IOException {
+	void entityLootEnchantmentsAdvancementsRecipeUnlocksAndExtraTexturesExist() throws IOException {
 		for (String entityId : ENTITY_LOOT_IDS) {
 			assertTrue(Files.exists(DATA.resolve("loot_table/entities/" + entityId + ".json")),
 				"Missing entity loot table for " + entityId);
@@ -135,6 +206,10 @@ class ModAssetsAndDataTest {
 			assertTrue(Files.exists(DATA.resolve("advancement/" + advId + ".json")),
 				"Missing advancement JSON for " + advId);
 		}
+		assertTrue(Files.exists(DATA.resolve("recipe/ember_codex.json")), "Missing ember_codex recipe");
+		assertTrue(Files.exists(DATA.resolve("advancement/recipes/from_ember_crystal.json")));
+		assertTrue(Files.exists(DATA.resolve("advancement/recipes/from_blazing_ingot.json")));
+		assertTrue(Files.exists(DATA.resolve("advancement/recipes/from_undying_heart.json")));
 
 		List<String> extraPngs = List.of(
 			"textures/models/armor/ember_layer_1.png",
@@ -157,25 +232,22 @@ class ModAssetsAndDataTest {
 			assertEquals((byte) 0x89, bytes[0], "Invalid PNG header: " + p);
 		}
 
-		// Advancement background must NOT be an animated .mcmeta strip
 		JsonObject rootAdv = JsonParser.parseString(Files.readString(DATA.resolve("advancement/root.json"))).getAsJsonObject();
 		String bg = rootAdv.getAsJsonObject("display").get("background").getAsString();
 		String bgRel = bg.substring("embercraft:".length());
 		assertFalse(Files.exists(ASSETS.resolve(bgRel + ".mcmeta")), "Advancement background must be static, not animated: " + bg);
 
-		// Phoenix Heart must use embercraft:dim override (never inverted lit: 0.0)
 		JsonObject heartModel = JsonParser.parseString(Files.readString(ASSETS.resolve("models/item/phoenix_heart.json"))).getAsJsonObject();
 		var overridePred = heartModel.getAsJsonArray("overrides").get(0).getAsJsonObject().getAsJsonObject("predicate");
 		assertTrue(overridePred.has("embercraft:dim"), "phoenix_heart.json must use embercraft:dim predicate");
 		assertFalse(overridePred.has("embercraft:lit"), "phoenix_heart.json must not use inverted embercraft:lit predicate");
 
-		// 1.21.1 enchantable tags must exist
 		Path mcTags = RESOURCES.resolve("data/minecraft/tags/item/enchantable");
-		assertTrue(Files.exists(mcTags.resolve("bow.json")), "Missing enchantable/bow.json");
-		assertTrue(Files.exists(mcTags.resolve("durability.json")), "Missing enchantable/durability.json");
-		assertTrue(Files.exists(mcTags.resolve("weapon.json")), "Missing enchantable/weapon.json");
-		assertTrue(Files.exists(mcTags.resolve("sharp_weapon.json")), "Missing enchantable/sharp_weapon.json");
-		assertTrue(Files.exists(mcTags.resolve("fire_aspect.json")), "Missing enchantable/fire_aspect.json");
+		assertTrue(Files.exists(mcTags.resolve("bow.json")));
+		assertTrue(Files.exists(mcTags.resolve("durability.json")));
+		assertTrue(Files.exists(mcTags.resolve("weapon.json")));
+		assertTrue(Files.exists(mcTags.resolve("sharp_weapon.json")));
+		assertTrue(Files.exists(mcTags.resolve("fire_aspect.json")));
 	}
 
 	@Test
@@ -218,6 +290,18 @@ class ModAssetsAndDataTest {
 		assertTrue(Files.size(iconPath) > 0, "Empty icon file");
 	}
 
+	private static int[] readPngDimensions(Path pngPath) throws IOException {
+		byte[] bytes = Files.readAllBytes(pngPath);
+		assertTrue(bytes.length > 24, "PNG too small: " + pngPath);
+		assertEquals((byte) 0x89, bytes[0], "Invalid PNG magic header: " + pngPath);
+		assertEquals((byte) 'P', bytes[1]);
+		assertEquals((byte) 'N', bytes[2]);
+		assertEquals((byte) 'G', bytes[3]);
+		int w = ByteBuffer.wrap(bytes, 16, 4).getInt();
+		int h = ByteBuffer.wrap(bytes, 20, 4).getInt();
+		return new int[] {w, h};
+	}
+
 	private void assertModelAndTexturesExist(String modelRef) throws IOException {
 		assertTrue(modelRef.startsWith("embercraft:"), "Unexpected model namespace: " + modelRef);
 		String rel = modelRef.substring("embercraft:".length());
@@ -233,12 +317,7 @@ class ModAssetsAndDataTest {
 					String texRel = texRef.substring("embercraft:".length());
 					Path texPath = ASSETS.resolve("textures/" + texRel + ".png");
 					assertTrue(Files.exists(texPath), "Missing texture PNG: " + texPath);
-					byte[] bytes = Files.readAllBytes(texPath);
-					assertTrue(bytes.length > 8, "Texture PNG too small: " + texPath);
-					assertEquals((byte) 0x89, bytes[0], "Invalid PNG magic header: " + texPath);
-					assertEquals((byte) 'P', bytes[1], "Invalid PNG magic header: " + texPath);
-					assertEquals((byte) 'N', bytes[2], "Invalid PNG magic header: " + texPath);
-					assertEquals((byte) 'G', bytes[3], "Invalid PNG magic header: " + texPath);
+					readPngDimensions(texPath);
 				}
 			}
 		}

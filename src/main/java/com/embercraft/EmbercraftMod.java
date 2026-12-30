@@ -20,6 +20,7 @@ import com.embercraft.item.ModItemGroups;
 import com.embercraft.item.ModItems;
 import com.embercraft.network.ModNetworking;
 import com.embercraft.registry.ModDataComponents;
+import com.embercraft.sound.ModSounds;
 import com.embercraft.world.ModWorldGeneration;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.registry.FuelRegistry;
@@ -43,6 +44,7 @@ public class EmbercraftMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModDataComponents.register();
+		ModSounds.register();
 		ModArmorMaterials.register();
 		ModEffects.register();
 		ModBlocks.register();
@@ -82,7 +84,7 @@ public class EmbercraftMod implements ModInitializer {
 		PhoenixHeartLightHandler.register();
 		ModWorldGeneration.register();
 
-		LOGGER.info("Embercraft 2.0 initialized! The Phoenix awakens.");
+		LOGGER.info("Embercraft 2.1 initialized! Custom sounds, 16x16 art, Codex & Phoenix perch AI ready.");
 	}
 
 	public static ResourceLocation id(String path) {
