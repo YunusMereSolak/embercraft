@@ -37,6 +37,12 @@ A fire- and phoenix-themed **Minecraft 1.21.1 (Fabric)** mod featuring custom ar
 
 Requires Java 21+. Tested on Minecraft 1.21.1 with Fabric API `0.116.19+1.21.1` (all JUnit, asset/data validation, and 9/9 Fabric GameTests passing).
 
+## Owners
+
+1. YunusMereSolak
+2. Gemini
+3. Ehmas
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
