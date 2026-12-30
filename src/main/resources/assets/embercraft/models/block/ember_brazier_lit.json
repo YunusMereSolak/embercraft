@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "embercraft:block/ember_brazier_top_lit",
+    "bottom": "embercraft:block/ember_brazier_bottom",
+    "side": "embercraft:block/ember_brazier_side_lit"
+  }
+}

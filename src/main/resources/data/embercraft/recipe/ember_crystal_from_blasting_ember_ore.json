@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 1.0,
+  "ingredient": [
+    { "item": "embercraft:ember_ore" },
+    { "item": "embercraft:deepslate_ember_ore" }
+  ],
+  "result": {
+    "id": "embercraft:ember_crystal"
+  }
+}

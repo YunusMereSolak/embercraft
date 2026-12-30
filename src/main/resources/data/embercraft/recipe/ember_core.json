@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "CBC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "embercraft:ember_crystal"
+    },
+    "B": {
+      "item": "embercraft:blazing_block"
+    }
+  },
+  "result": {
+    "id": "embercraft:ember_core",
+    "count": 1
+  }
+}

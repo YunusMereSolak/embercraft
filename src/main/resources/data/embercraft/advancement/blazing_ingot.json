@@ -1,0 +1,29 @@
+{
+  "parent": "embercraft:root",
+  "display": {
+    "icon": {
+      "id": "embercraft:blazing_ingot"
+    },
+    "title": {
+      "translate": "advancement.embercraft.blazing_ingot.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.blazing_ingot.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "has_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "embercraft:blazing_ingot"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

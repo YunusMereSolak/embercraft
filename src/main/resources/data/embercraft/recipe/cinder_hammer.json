@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BIB",
+    "BSB",
+    " S "
+  ],
+  "key": {
+    "B": {
+      "item": "embercraft:blazing_ingot"
+    },
+    "I": {
+      "item": "embercraft:blazing_block"
+    },
+    "S": {
+      "item": "minecraft:blaze_rod"
+    }
+  },
+  "result": {
+    "id": "embercraft:cinder_hammer",
+    "count": 1
+  }
+}

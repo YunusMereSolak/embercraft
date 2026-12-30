@@ -1,0 +1,208 @@
+package com.embercraft.mechanics;
+
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Pure, deterministic fire combat and geometry calculations for Embercraft.
+ * Separated for clean reuse and direct unit testing.
+ */
+public final class FireMechanics {
+	public static final float INFERNO_BLADE_IGNITE_SECONDS = 5.0F;
+	public static final float BURNING_SYNERGY_BONUS_DAMAGE = 2.5F;
+
+	public static final double FLAME_WAVE_RANGE = 6.0;
+	public static final double FLAME_WAVE_MIN_DOT = 0.65;
+	public static final float FLAME_WAVE_DAMAGE = 4.0F;
+	public static final float FLAME_WAVE_IGNITE_SECONDS = 4.0F;
+	public static final int FLAME_WAVE_COOLDOWN_TICKS = 100;
+
+	public static final double RING_OF_FIRE_RADIUS = 5.0;
+	public static final float RING_OF_FIRE_DAMAGE = 3.0F;
+	public static final float RING_OF_FIRE_IGNITE_SECONDS = 5.0F;
+	public static final double RING_OF_FIRE_KNOCKBACK = 0.75;
+	public static final int RING_OF_FIRE_COOLDOWN_TICKS = 120;
+	public static final int FIREBALL_COOLDOWN_TICKS = 30;
+
+	public static final double BRAZIER_FLARE_RADIUS = 8.0;
+	public static final float BRAZIER_FLARE_DAMAGE = 4.0F;
+	public static final float BRAZIER_FLARE_IGNITE_SECONDS = 6.0F;
+	public static final int BRAZIER_FIRE_RESIST_TICKS = 200;
+	public static final int BRAZIER_REGEN_TICKS = 60;
+
+	public static final double BRAZIER_RADIANT_RADIUS = 9.0;
+	public static final float BRAZIER_RADIANT_UNDEAD_DAMAGE = 6.0F;
+	public static final double BRAZIER_SOUL_RADIUS = 8.0;
+	public static final float BRAZIER_SOUL_DAMAGE = 3.5F;
+	public static final double BRAZIER_AURA_RADIUS = 7.0;
+
+	public static final int FLAME_CHARM_FIRE_RESIST_TICKS = 600;
+	public static final int FLAME_CHARM_ABSORPTION_TICKS = 400;
+	public static final int FLAME_CHARM_COOLDOWN_TICKS = 400;
+
+	public static final int ETERNAL_CHARM_FIRE_RESIST_TICKS = 1200;
+	public static final int ETERNAL_CHARM_ABSORPTION_TICKS = 500;
+	public static final int ETERNAL_CHARM_REGEN_TICKS = 120;
+	public static final int ETERNAL_CHARM_COOLDOWN_TICKS = 200;
+
+	// Armor (Idea #1)
+	public static final float EMBER_ARMOR_FIRE_REDUCTION_PER_PIECE = 0.15F;
+	public static final float EMBER_ARMOR_MIN_MULTIPLIER = 0.40F;
+
+	// Ember Gauntlet (Idea #5)
+	public static final int GAUNTLET_MAX_CHARGE = 16;
+	public static final int GAUNTLET_RECHARGE_AMOUNT = 4;
+	public static final double GAUNTLET_DASH_SPEED = 1.35;
+	public static final double GAUNTLET_DASH_LIFT = 0.38;
+	public static final int GAUNTLET_COOLDOWN_TICKS = 25;
+	public static final int GAUNTLET_TRAIL_TICKS = 22;
+	public static final int GAUNTLET_TRAIL_NODE_LIFETIME_TICKS = 50;
+	public static final float GAUNTLET_DASH_IMPACT_DAMAGE = 4.0F;
+	public static final float GAUNTLET_TRAIL_DAMAGE = 2.0F;
+
+	// Cinder Hammer & Ember Bow (Idea #7)
+	public static final double HAMMER_SHOCKWAVE_RADIUS = 4.5;
+	public static final float HAMMER_SHOCKWAVE_DAMAGE = 6.0F;
+	public static final float HAMMER_SHOCKWAVE_IGNITE_SECONDS = 4.0F;
+	public static final int HAMMER_COOLDOWN_TICKS = 120;
+
+	public static final double EMBER_ARROW_BURST_RADIUS = 1.8;
+	public static final float EMBER_ARROW_IGNITE_SECONDS = 4.0F;
+	public static final double EMBER_ARROW_BRAZIER_SPARK_RADIUS = 4.5;
+
+	// Ember Flask (Idea #9)
+	public static final double EMBER_FLASK_RADIUS = 3.2;
+	public static final int EMBER_FLASK_DURATION_TICKS = 120;
+	public static final float EMBER_FLASK_TICK_DAMAGE = 2.0F;
+
+	// Bosses & Entities (Idea #4 + Phoenix Final Boss)
+	public static final float PHOENIX_MAX_HEALTH = 360.0F;
+	public static final int PHOENIX_REBIRTH_DURATION_TICKS = 80;
+	public static final float SOVEREIGN_MAX_HEALTH = 180.0F;
+	public static final float SENTINEL_MAX_HEALTH = 45.0F;
+	public static final float SENTINEL_QUENCHED_DAMAGE_MULTIPLIER = 1.5F;
+
+	public static final int SURFACE_LEVEL_TOLERANCE = 6;
+	public static final int PHOENIX_HEART_MIN_SKY_LIGHT = 6;
+
+	private FireMechanics() {
+	}
+
+	/**
+	 * Computes bonus damage dealt by the Inferno Blade when hitting a target.
+	 */
+	public static float computeInfernoBonusDamage(boolean targetAlreadyOnFire) {
+		return targetAlreadyOnFire ? BURNING_SYNERGY_BONUS_DAMAGE : 0.0F;
+	}
+
+	/**
+	 * Computes fire damage multiplier based on worn Ember Armor pieces (0..4).
+	 */
+	public static float computeEmberArmorDamageMultiplier(int piecesWorn) {
+		int clamped = Math.max(0, Math.min(4, piecesWorn));
+		return Math.max(EMBER_ARMOR_MIN_MULTIPLIER, 1.0F - clamped * EMBER_ARMOR_FIRE_REDUCTION_PER_PIECE);
+	}
+
+	/**
+	 * Computes Cinder Burst enchantment explosion radius.
+	 */
+	public static double computeCinderBurstRadius(int level) {
+		if (level <= 0) {
+			return 0.0;
+		}
+		return 3.0 + level;
+	}
+
+	/**
+	 * Computes Cinder Burst enchantment damage.
+	 */
+	public static float computeCinderBurstDamage(int level) {
+		if (level <= 0) {
+			return 0.0F;
+		}
+		return 2.5F * level;
+	}
+
+	/**
+	 * Computes Heat Siphon enchantment proc chance (0.0..1.0).
+	 */
+	public static float computeHeatSiphonChance(int level) {
+		if (level <= 0) {
+			return 0.0F;
+		}
+		return Math.min(1.0F, 0.25F * level);
+	}
+
+	/**
+	 * Computes Molten Vein enchantment bonus drop chance (0.0..1.0).
+	 */
+	public static float computeMoltenVeinBonusChance(int level) {
+		if (level <= 0) {
+			return 0.0F;
+		}
+		return Math.min(1.0F, 0.15F * level);
+	}
+
+	/**
+	 * Returns whether lava at this position counts as valid surface Overworld lava
+	 * for awakening the Phoenix from a Phoenix Egg.
+	 */
+	public static boolean isSurfaceLavaValid(boolean isOverworld, boolean canSeeSky, int posY, int seaLevel) {
+		return isOverworld && canSeeSky && posY >= (seaLevel - SURFACE_LEVEL_TOLERANCE);
+	}
+
+	/**
+	 * Returns whether the Phoenix Heart is allowed to radiate dynamic torch light
+	 * (must be in the Overworld above underground depths with sky access/light).
+	 */
+	public static boolean canPhoenixHeartIlluminate(boolean isOverworld, boolean canSeeSky, int skyLight, int posY, int seaLevel) {
+		return isOverworld && posY >= (seaLevel - SURFACE_LEVEL_TOLERANCE)
+			&& (canSeeSky || skyLight >= PHOENIX_HEART_MIN_SKY_LIGHT);
+	}
+
+	/**
+	 * Determines whether a target point lies inside a forward-facing flame wave cone.
+	 */
+	public static boolean isWithinFlameCone(Vec3 origin, Vec3 lookDirection, Vec3 targetPoint, double maxRange, double minDot) {
+		Vec3 toTarget = targetPoint.subtract(origin);
+		double distanceSq = toTarget.lengthSqr();
+		if (distanceSq < 1.0E-6 || distanceSq > maxRange * maxRange) {
+			return false;
+		}
+		double lookLenSq = lookDirection.lengthSqr();
+		if (lookLenSq < 1.0E-6) {
+			return false;
+		}
+		Vec3 normalizedLook = lookDirection.normalize();
+		Vec3 normalizedToTarget = toTarget.normalize();
+		return normalizedLook.dot(normalizedToTarget) >= minDot;
+	}
+
+	/**
+	 * Computes horizontal knockback vector pushing a target away from an origin.
+	 */
+	public static Vec3 computeRadialKnockback(Vec3 origin, Vec3 target, double strength) {
+		Vec3 horizontal = new Vec3(target.x - origin.x, 0.0, target.z - origin.z);
+		if (horizontal.lengthSqr() < 1.0E-6) {
+			return new Vec3(0.0, 0.25, 0.0);
+		}
+		Vec3 dir = horizontal.normalize();
+		return new Vec3(dir.x * strength, 0.25, dir.z * strength);
+	}
+
+	/**
+	 * Computes light level for the Ember Brazier based on its lit state.
+	 */
+	public static int computeBrazierLightLevel(boolean lit) {
+		return lit ? 15 : 0;
+	}
+
+	/**
+	 * Computes how many smelting operations a fuel burn time supports (200 ticks per item).
+	 */
+	public static int computeSmeltableItems(int burnTimeTicks) {
+		if (burnTimeTicks <= 0) {
+			return 0;
+		}
+		return burnTimeTicks / 200;
+	}
+}

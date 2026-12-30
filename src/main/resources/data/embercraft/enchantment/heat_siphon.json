@@ -1,0 +1,20 @@
+{
+  "description": {
+    "translate": "enchantment.embercraft.heat_siphon"
+  },
+  "supported_items": "#minecraft:enchantable/weapon",
+  "weight": 4,
+  "max_level": 2,
+  "min_cost": {
+    "base": 14,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 34,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "mainhand"
+  ]
+}

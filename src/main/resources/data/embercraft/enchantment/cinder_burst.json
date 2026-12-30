@@ -1,0 +1,20 @@
+{
+  "description": {
+    "translate": "enchantment.embercraft.cinder_burst"
+  },
+  "supported_items": "#minecraft:enchantable/sword",
+  "weight": 5,
+  "max_level": 2,
+  "min_cost": {
+    "base": 12,
+    "per_level_above_first": 9
+  },
+  "max_cost": {
+    "base": 32,
+    "per_level_above_first": 9
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "mainhand"
+  ]
+}

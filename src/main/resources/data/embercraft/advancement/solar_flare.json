@@ -1,0 +1,23 @@
+{
+  "parent": "embercraft:root",
+  "display": {
+    "icon": {
+      "id": "embercraft:ember_brazier"
+    },
+    "title": {
+      "translate": "advancement.embercraft.solar_flare.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.solar_flare.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "flare": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "solar_flare"
+      }
+    }
+  }
+}

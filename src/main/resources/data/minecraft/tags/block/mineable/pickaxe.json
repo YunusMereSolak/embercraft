@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "embercraft:ember_ore",
+    "embercraft:deepslate_ember_ore",
+    "embercraft:blazing_block",
+    "embercraft:ember_brazier",
+    "embercraft:phoenix_egg"
+  ]
+}

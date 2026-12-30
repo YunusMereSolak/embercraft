@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "embercraft:ember_crystal" },
+    { "item": "embercraft:ember_crystal" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:coal" }
+  ],
+  "result": {
+    "id": "embercraft:blazing_ingot",
+    "count": 1
+  }
+}

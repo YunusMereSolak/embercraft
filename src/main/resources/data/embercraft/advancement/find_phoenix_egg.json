@@ -1,0 +1,29 @@
+{
+  "parent": "embercraft:root",
+  "display": {
+    "icon": {
+      "id": "embercraft:phoenix_egg"
+    },
+    "title": {
+      "translate": "advancement.embercraft.find_phoenix_egg.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.find_phoenix_egg.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "has_egg": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "embercraft:phoenix_egg"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

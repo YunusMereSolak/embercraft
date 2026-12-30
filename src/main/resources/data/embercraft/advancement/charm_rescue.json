@@ -1,0 +1,23 @@
+{
+  "parent": "embercraft:blazing_ingot",
+  "display": {
+    "icon": {
+      "id": "embercraft:flame_charm"
+    },
+    "title": {
+      "translate": "advancement.embercraft.charm_rescue.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.charm_rescue.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "rescue": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "charm_rescue"
+      }
+    }
+  }
+}

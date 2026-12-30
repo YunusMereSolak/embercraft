@@ -1,0 +1,6 @@
+{
+  "parent": "embercraft:item/ember_bow",
+  "textures": {
+    "layer0": "embercraft:item/ember_bow_pulling_1"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " B ",
+    "EBE",
+    " S "
+  ],
+  "key": {
+    "B": { "item": "embercraft:blazing_ingot" },
+    "E": { "item": "embercraft:ember_crystal" },
+    "S": { "item": "minecraft:stick" }
+  },
+  "result": {
+    "id": "embercraft:inferno_blade",
+    "count": 1
+  }
+}

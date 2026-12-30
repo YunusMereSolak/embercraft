@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "embercraft",
+	"version": "${version}",
+	"name": "Embercraft",
+	"description": "A fire-themed Fabric mod adding Ember Ores, Inferno Blade, Ember Staff, Smelting Pickaxe, Ember Brazier, Cinder Apple, and Flame Charm.",
+	"authors": [
+		"Embercraft"
+	],
+	"license": "MIT",
+	"icon": "assets/embercraft/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.embercraft.EmbercraftMod"
+		],
+		"client": [
+			"com.embercraft.client.EmbercraftClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": ">=1.21 <=1.21.1",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

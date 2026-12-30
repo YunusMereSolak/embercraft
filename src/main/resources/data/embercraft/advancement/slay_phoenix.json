@@ -1,0 +1,23 @@
+{
+  "parent": "embercraft:phoenix_rebirth",
+  "display": {
+    "icon": {
+      "id": "embercraft:phoenix_heart"
+    },
+    "title": {
+      "translate": "advancement.embercraft.slay_phoenix.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.slay_phoenix.desc"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "slay": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "slay_phoenix"
+      }
+    }
+  }
+}

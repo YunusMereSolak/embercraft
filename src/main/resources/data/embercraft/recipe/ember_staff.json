@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "  E",
+    " B ",
+    "S  "
+  ],
+  "key": {
+    "E": { "item": "embercraft:ember_crystal" },
+    "B": { "item": "embercraft:blazing_ingot" },
+    "S": { "item": "minecraft:stick" }
+  },
+  "result": {
+    "id": "embercraft:ember_staff",
+    "count": 1
+  }
+}

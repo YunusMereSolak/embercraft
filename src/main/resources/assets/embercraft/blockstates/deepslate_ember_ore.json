@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "embercraft:block/deepslate_ember_ore"
+    }
+  }
+}

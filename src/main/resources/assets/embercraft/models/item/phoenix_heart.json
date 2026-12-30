@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "embercraft:item/phoenix_heart"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "embercraft:dim": 0.5
+      },
+      "model": "embercraft:item/phoenix_heart_dim"
+    }
+  ]
+}

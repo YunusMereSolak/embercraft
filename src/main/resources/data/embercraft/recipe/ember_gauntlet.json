@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "IBI",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "embercraft:blazing_ingot"
+    },
+    "C": {
+      "item": "embercraft:ember_crystal"
+    },
+    "B": {
+      "item": "minecraft:blaze_powder"
+    }
+  },
+  "result": {
+    "id": "embercraft:ember_gauntlet",
+    "count": 1
+  }
+}

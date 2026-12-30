@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "I I",
+    "IEI",
+    "BBB"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "E": { "item": "embercraft:ember_crystal" },
+    "B": { "item": "embercraft:blazing_ingot" }
+  },
+  "result": {
+    "id": "embercraft:ember_brazier",
+    "count": 1
+  }
+}

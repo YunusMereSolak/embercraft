@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "embercraft:cinder_burst",
+    "embercraft:heat_siphon",
+    "embercraft:molten_vein"
+  ]
+}

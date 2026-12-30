@@ -1,0 +1,65 @@
+{
+  "parent": "embercraft:blazing_ingot",
+  "display": {
+    "icon": {
+      "id": "embercraft:ember_chestplate"
+    },
+    "title": {
+      "translate": "advancement.embercraft.ember_armor.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.ember_armor.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "helmet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "embercraft:ember_helmet"
+            ]
+          }
+        ]
+      }
+    },
+    "chest": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "embercraft:ember_chestplate"
+            ]
+          }
+        ]
+      }
+    },
+    "legs": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "embercraft:ember_leggings"
+            ]
+          }
+        ]
+      }
+    },
+    "boots": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "embercraft:ember_boots"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

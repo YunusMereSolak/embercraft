@@ -1,0 +1,23 @@
+{
+  "parent": "embercraft:solar_flare",
+  "display": {
+    "icon": {
+      "id": "embercraft:undying_ember_heart"
+    },
+    "title": {
+      "translate": "advancement.embercraft.slay_sovereign.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.slay_sovereign.desc"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "slay": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "slay_sovereign"
+      }
+    }
+  }
+}

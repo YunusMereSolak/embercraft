@@ -1,0 +1,23 @@
+{
+  "parent": "embercraft:blazing_ingot",
+  "display": {
+    "icon": {
+      "id": "embercraft:ember_pickaxe"
+    },
+    "title": {
+      "translate": "advancement.embercraft.hot_mining.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.hot_mining.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "smelt": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "auto_smelt"
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "parent": "embercraft:find_phoenix_egg",
+  "display": {
+    "icon": {
+      "id": "embercraft:phoenix_heart"
+    },
+    "title": {
+      "translate": "advancement.embercraft.phoenix_rebirth.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.phoenix_rebirth.desc"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "rebirth": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "phoenix_rebirth"
+      }
+    }
+  }
+}

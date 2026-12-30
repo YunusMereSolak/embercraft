@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "I I"
+  ],
+  "key": {
+    "I": {
+      "item": "embercraft:blazing_ingot"
+    },
+    "C": {
+      "item": "embercraft:ember_crystal"
+    }
+  },
+  "result": {
+    "id": "embercraft:ember_boots",
+    "count": 1
+  }
+}

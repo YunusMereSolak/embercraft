@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "embercraft:inferno_blade",
+    "embercraft:ember_pickaxe",
+    "embercraft:cinder_hammer",
+    "embercraft:ember_bow",
+    "embercraft:ember_staff",
+    "embercraft:flame_charm",
+    "embercraft:ember_helmet",
+    "embercraft:ember_chestplate",
+    "embercraft:ember_leggings",
+    "embercraft:ember_boots"
+  ]
+}

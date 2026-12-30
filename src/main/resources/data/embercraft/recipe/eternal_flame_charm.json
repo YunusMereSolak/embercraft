@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " H ",
+    "ITI",
+    " I "
+  ],
+  "key": {
+    "H": {
+      "item": "embercraft:undying_ember_heart"
+    },
+    "T": {
+      "item": "embercraft:flame_charm"
+    },
+    "I": {
+      "item": "embercraft:blazing_ingot"
+    }
+  },
+  "result": {
+    "id": "embercraft:eternal_flame_charm",
+    "count": 1
+  }
+}

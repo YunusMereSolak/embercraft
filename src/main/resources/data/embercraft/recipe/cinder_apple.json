@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " E ",
+    "EAE",
+    " E "
+  ],
+  "key": {
+    "E": { "item": "embercraft:ember_crystal" },
+    "A": { "item": "minecraft:apple" }
+  },
+  "result": {
+    "id": "embercraft:cinder_apple",
+    "count": 1
+  }
+}

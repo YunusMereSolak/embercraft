@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=true": {
+      "model": "embercraft:block/ember_brazier_lit"
+    },
+    "lit=false": {
+      "model": "embercraft:block/ember_brazier_unlit"
+    }
+  }
+}

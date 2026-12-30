@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "embercraft-test",
+	"version": "1.0.0",
+	"name": "Embercraft GameTests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"com.embercraft.gametest.EmbercraftGameTests"
+		]
+	},
+	"depends": {
+		"embercraft": "*"
+	}
+}
