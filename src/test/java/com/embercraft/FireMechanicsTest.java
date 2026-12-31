@@ -243,4 +243,43 @@ class FireMechanicsTest {
 		assertEquals(2, FireMechanics.computeSmeltExperience(1.75F, 0.74F));
 		assertEquals(1, FireMechanics.computeSmeltExperience(1.75F, 0.76F));
 	}
+
+	@Test
+	void phoenixPerchPriorityFollowsTreeCactusIceGround() {
+		assertEquals(FireMechanics.PhoenixPerchKind.TREE, FireMechanics.choosePhoenixPerchKind(true, true, true, true));
+		assertEquals(FireMechanics.PhoenixPerchKind.CACTUS, FireMechanics.choosePhoenixPerchKind(false, true, true, true));
+		assertEquals(FireMechanics.PhoenixPerchKind.ICE_SPIKE, FireMechanics.choosePhoenixPerchKind(false, false, true, true));
+		assertEquals(FireMechanics.PhoenixPerchKind.SOLID_GROUND, FireMechanics.choosePhoenixPerchKind(false, false, false, true));
+		assertNull(FireMechanics.choosePhoenixPerchKind(false, false, false, false));
+	}
+
+	@Test
+	void ashenSanctumRegionDeterministicallySelectsOneChunkPerRegion() {
+		long seed = 424242L;
+		int[] target = FireMechanics.computeAshenSanctumRegionChunk(seed, 0, 0);
+		assertTrue(FireMechanics.isAshenSanctumTargetChunk(seed, target[0], target[1]));
+		int hits = 0;
+		for (int cx = 0; cx < FireMechanics.ASHEN_SANCTUM_REGION_CHUNKS; cx++) {
+			for (int cz = 0; cz < FireMechanics.ASHEN_SANCTUM_REGION_CHUNKS; cz++) {
+				if (FireMechanics.isAshenSanctumTargetChunk(seed, cx, cz)) {
+					hits++;
+				}
+			}
+		}
+		assertEquals(1, hits);
+	}
+
+	@Test
+	void crucibleRecycleComparatorAndParryHelpers() {
+		assertEquals(8, FireMechanics.computeRecycleOutput(8, 0, 240));
+		assertEquals(4, FireMechanics.computeRecycleOutput(8, 120, 240));
+		assertEquals(1, FireMechanics.computeRecycleOutput(8, 239, 240));
+		assertEquals(0, FireMechanics.computeCrucibleComparatorSignal(0, false));
+		assertEquals(1, FireMechanics.computeCrucibleComparatorSignal(0, true));
+		assertEquals(14, FireMechanics.computeCrucibleComparatorSignal(1000, false));
+		assertEquals(15, FireMechanics.computeCrucibleComparatorSignal(1000, true));
+		assertTrue(FireMechanics.isPerfectParryWindow(0));
+		assertTrue(FireMechanics.isPerfectParryWindow(5));
+		assertFalse(FireMechanics.isPerfectParryWindow(6));
+	}
 }

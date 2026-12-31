@@ -1,7 +1,9 @@
 package com.embercraft.item;
 
+import com.embercraft.event.SoulfireHandler;
 import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
+import com.embercraft.sound.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -40,8 +42,9 @@ public class EmberStaffItem extends Item {
 		}
 
 		if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
+			boolean soulfire = SoulfireHandler.isSoulfireInfused(stack);
 			if (player.isShiftKeyDown()) {
-				castRingOfFire(serverLevel, player);
+				castRingOfFire(serverLevel, player, soulfire);
 				player.getCooldowns().addCooldown(this, FireMechanics.RING_OF_FIRE_COOLDOWN_TICKS);
 				stack.hurtAndBreak(3, player, LivingEntity.getSlotForHand(hand));
 			} else {
@@ -68,6 +71,10 @@ public class EmberStaffItem extends Item {
 	}
 
 	public static int castRingOfFire(ServerLevel level, Player player) {
+		return castRingOfFire(level, player, false);
+	}
+
+	public static int castRingOfFire(ServerLevel level, Player player, boolean soulfire) {
 		Vec3 origin = player.position();
 		double radius = FireMechanics.RING_OF_FIRE_RADIUS;
 		AABB box = player.getBoundingBox().inflate(radius, 2.5, radius);
@@ -76,8 +83,12 @@ public class EmberStaffItem extends Item {
 		int affected = 0;
 		for (LivingEntity target : targets) {
 			if (target.position().distanceToSqr(origin) <= radius * radius) {
-				target.igniteForSeconds(FireMechanics.RING_OF_FIRE_IGNITE_SECONDS);
-				target.hurt(level.damageSources().playerAttack(player), FireMechanics.RING_OF_FIRE_DAMAGE);
+				target.igniteForSeconds(soulfire ? FireMechanics.RING_OF_FIRE_IGNITE_SECONDS * 0.75F : FireMechanics.RING_OF_FIRE_IGNITE_SECONDS);
+				if (soulfire) {
+					SoulfireHandler.applySoulBurn(level, target, player);
+				} else {
+					target.hurt(level.damageSources().playerAttack(player), FireMechanics.RING_OF_FIRE_DAMAGE);
+				}
 				Vec3 push = FireMechanics.computeRadialKnockback(origin, target.position(), FireMechanics.RING_OF_FIRE_KNOCKBACK);
 				target.push(push.x, push.y, push.z);
 				target.hurtMarked = true;
@@ -85,12 +96,16 @@ public class EmberStaffItem extends Item {
 			}
 		}
 
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.1F, 0.85F);
+		if (soulfire) {
+			level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SOULFIRE_BURN, SoundSource.PLAYERS, 1.1F, 0.9F);
+		} else {
+			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.1F, 0.85F);
+		}
 		for (int i = 0; i < 28; i++) {
 			double angle = (Math.PI * 2.0 * i) / 28.0;
 			double px = origin.x + Math.cos(angle) * 2.2;
 			double pz = origin.z + Math.sin(angle) * 2.2;
-			level.sendParticles(ParticleTypes.FLAME, px, origin.y + 0.4, pz, 2, 0.1, 0.1, 0.1, 0.1);
+			level.sendParticles(soulfire ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, px, origin.y + 0.4, pz, 2, 0.1, 0.1, 0.1, 0.1);
 		}
 		return affected;
 	}

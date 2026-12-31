@@ -1,0 +1,8 @@
+{
+  "feature": "embercraft:ashen_sanctum",
+  "placement": [
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

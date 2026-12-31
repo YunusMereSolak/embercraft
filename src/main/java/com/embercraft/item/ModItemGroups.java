@@ -50,6 +50,28 @@ public final class ModItemGroups {
 				output.accept(ModItems.CINDER_SENTINEL_SPAWN_EGG);
 				output.accept(ModItems.EMBER_SOVEREIGN_SPAWN_EGG);
 				output.accept(ModItems.PHOENIX_SPAWN_EGG);
+				output.accept(ModItems.CINDER_SALAMANDER_SPAWN_EGG);
+
+				output.accept(ModBlocks.SANCTUM_BRICKS);
+				output.accept(ModBlocks.CHISELED_SANCTUM_BRICKS);
+				output.accept(ModBlocks.MAGMA_VENT);
+				output.accept(ModBlocks.EMBER_CRUCIBLE);
+				output.accept(ModBlocks.SCORCHED_FARMLAND);
+				output.accept(ModBlocks.BLAZEBLOOM);
+				output.accept(ModBlocks.ASHEN_GLASS);
+				output.accept(ModBlocks.EMBER_LANTERN);
+				output.accept(ModBlocks.HEARTHSTONE_ANCHOR);
+
+				output.accept(ModItems.EMBER_ARMOR_TRIM_SMITHING_TEMPLATE);
+				output.accept(ModItems.PHOENIX_FEATHER);
+				output.accept(ModItems.PHOENIX_MANTLE);
+				output.accept(ModItems.AEGIS_OF_EMBERS);
+				output.accept(ModItems.SOUL_EMBER);
+				output.accept(ModItems.ASHBERRY);
+				output.accept(ModItems.BLAZEBLOOM_POLLEN);
+				output.accept(ModItems.EMBER_SEAL);
+				output.accept(ModItems.EMBER_SKIFF);
+				output.accept(ModItems.CHEST_EMBER_SKIFF);
 			})
 			.build()
 	);

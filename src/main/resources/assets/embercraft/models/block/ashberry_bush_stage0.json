@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "embercraft:block/ashberry_bush_stage0"
+  }
+}

@@ -1,28 +1,44 @@
 package com.embercraft.client;
 
 import com.embercraft.EmbercraftMod;
+import com.embercraft.block.ModBlockEntities;
+import com.embercraft.block.ModBlocks;
+import com.embercraft.client.model.CinderSalamanderModel;
 import com.embercraft.client.model.CinderSentinelModel;
+import com.embercraft.client.model.EmberSkiffModel;
 import com.embercraft.client.model.EmberSovereignModel;
 import com.embercraft.client.model.PhoenixModel;
+import com.embercraft.client.renderer.CinderSalamanderRenderer;
 import com.embercraft.client.renderer.CinderSentinelRenderer;
 import com.embercraft.client.renderer.EmberArrowRenderer;
+import com.embercraft.client.renderer.EmberCrucibleRenderer;
 import com.embercraft.client.renderer.EmberPoolRenderer;
+import com.embercraft.client.renderer.EmberSkiffRenderer;
 import com.embercraft.client.renderer.EmberSovereignRenderer;
+import com.embercraft.client.renderer.PhoenixMantleLayer;
 import com.embercraft.client.renderer.PhoenixRenderer;
+import com.embercraft.client.renderer.SalamanderShoulderLayer;
 import com.embercraft.client.screen.EmberCodexScreen;
 import com.embercraft.entity.ModEntities;
+import com.embercraft.event.SoulfireHandler;
+import com.embercraft.item.AegisOfEmbersItem;
 import com.embercraft.item.EmberCodexItem;
 import com.embercraft.item.ModItems;
 import com.embercraft.mechanics.FireMechanics;
 import com.embercraft.network.ModNetworking;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +52,8 @@ public class EmbercraftClient implements ClientModInitializer {
 		EntityModelLayerRegistry.registerModelLayer(ModModelLayers.CINDER_SENTINEL, CinderSentinelModel::createBodyLayer);
 		EntityModelLayerRegistry.registerModelLayer(ModModelLayers.EMBER_SOVEREIGN, EmberSovereignModel::createBodyLayer);
 		EntityModelLayerRegistry.registerModelLayer(ModModelLayers.PHOENIX, PhoenixModel::createBodyLayer);
+		EntityModelLayerRegistry.registerModelLayer(ModModelLayers.CINDER_SALAMANDER, CinderSalamanderModel::createBodyLayer);
+		EntityModelLayerRegistry.registerModelLayer(ModModelLayers.EMBER_SKIFF, EmberSkiffModel::createBodyLayer);
 
 		// Entity renderers
 		EntityRendererRegistry.register(ModEntities.CINDER_SENTINEL, CinderSentinelRenderer::new);
@@ -44,6 +62,23 @@ public class EmbercraftClient implements ClientModInitializer {
 		EntityRendererRegistry.register(ModEntities.EMBER_ARROW, EmberArrowRenderer::new);
 		EntityRendererRegistry.register(ModEntities.EMBER_FLASK, ThrownItemRenderer::new);
 		EntityRendererRegistry.register(ModEntities.EMBER_POOL, EmberPoolRenderer::new);
+		EntityRendererRegistry.register(ModEntities.CINDER_SALAMANDER, CinderSalamanderRenderer::new);
+		EntityRendererRegistry.register(ModEntities.EMBER_SKIFF, EmberSkiffRenderer::new);
+
+		// Block entity renderers & cutout/translucent layers
+		BlockEntityRenderers.register(ModBlockEntities.EMBER_CRUCIBLE, EmberCrucibleRenderer::new);
+		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.ASHBERRY_BUSH, RenderType.cutout());
+		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.BLAZEBLOOM, RenderType.cutout());
+		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.EMBER_LANTERN, RenderType.cutout());
+		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.ASHEN_GLASS, RenderType.translucent());
+
+		// Player feature layers (Phoenix Mantle wings & perched Cinder Salamander)
+		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, registrationHelper, context) -> {
+			if (renderer instanceof PlayerRenderer playerRenderer) {
+				registrationHelper.register(new PhoenixMantleLayer<>(playerRenderer, context.getModelSet()));
+				registrationHelper.register(new SalamanderShoulderLayer(playerRenderer, context.getModelSet()));
+			}
+		});
 
 		// S2C visual animation packets
 		ClientPlayNetworking.registerGlobalReceiver(ModNetworking.CharmRescuePayload.TYPE, (payload, context) ->
@@ -51,6 +86,27 @@ public class EmbercraftClient implements ClientModInitializer {
 		);
 		ClientPlayNetworking.registerGlobalReceiver(ModNetworking.PhoenixRebirthPayload.TYPE, (payload, context) ->
 			context.client().execute(() -> ClientAnimationState.triggerPhoenixRebirth(payload.x(), payload.y(), payload.z(), payload.stage()))
+		);
+		ClientPlayNetworking.registerGlobalReceiver(ModNetworking.AegisParryPayload.TYPE, (payload, context) ->
+			context.client().execute(() -> {
+				ClientAnimationState.aegisParryTicks = 18;
+				ClientAnimationState.aegisParryHeat = payload.heat();
+			})
+		);
+		ClientPlayNetworking.registerGlobalReceiver(ModNetworking.HearthstoneChannelPayload.TYPE, (payload, context) ->
+			context.client().execute(() -> {
+				ClientAnimationState.hearthstoneTicks = payload.ticks();
+				ClientAnimationState.hearthstoneMaxTicks = Math.max(1, payload.maxTicks());
+			})
+		);
+		ClientPlayNetworking.registerGlobalReceiver(ModNetworking.SalamanderShoulderPayload.TYPE, (payload, context) ->
+			context.client().execute(() -> {
+				if (payload.perched()) {
+					ClientAnimationState.SALAMANDER_SHOULDER_PLAYERS.add(payload.playerId());
+				} else {
+					ClientAnimationState.SALAMANDER_SHOULDER_PLAYERS.remove(payload.playerId());
+				}
+			})
 		);
 
 		// Embercraft Codex client screen opener (dedicated-server safe)
@@ -61,8 +117,15 @@ public class EmbercraftClient implements ClientModInitializer {
 			}
 		};
 
-		// Client animation tick, disconnect reset & HUD overlay
-		ClientTickEvents.END_CLIENT_TICK.register(client -> ClientAnimationState.tick());
+		// Client animation tick, Skiff boost C2S input, disconnect reset & HUD overlay
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			ClientAnimationState.tick();
+			if (client.player != null && client.options.keyJump.isDown()
+				&& client.player.getVehicle() instanceof com.embercraft.entity.EmberSkiffEntity skiff
+				&& skiff.getBoostFuel() > 0 && skiff.getBoostTicks() == 0 && skiff.isOnOrInLava()) {
+				ClientPlayNetworking.send(new ModNetworking.SkiffBoostPayload());
+			}
+		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientAnimationState.reset());
 		HudRenderCallback.EVENT.register(EmberHudOverlay::render);
 
@@ -89,6 +152,21 @@ public class EmbercraftClient implements ClientModInitializer {
 			return FireMechanics.canPhoenixHeartIlluminate(isOverworld, canSeeSky, skyLight, entity.blockPosition().getY(), level.getSeaLevel()) ? 0.0F : 1.0F;
 		});
 
-		EmbercraftMod.LOGGER.info("Embercraft 2.1 client initialized with custom models, animations & HUD.");
+		// Aegis of Embers blocking & charged predicates
+		ItemProperties.register(ModItems.AEGIS_OF_EMBERS, ResourceLocation.withDefaultNamespace("blocking"), (stack, level, entity, seed) ->
+			entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1.0F : 0.0F
+		);
+		ItemProperties.register(ModItems.AEGIS_OF_EMBERS, EmbercraftMod.id("charged"), (stack, level, entity, seed) ->
+			AegisOfEmbersItem.getHeat(stack) >= AegisOfEmbersItem.MAX_HEAT ? 1.0F : 0.0F
+		);
+
+		// Soulfire infusion predicates for sidegrade weapons
+		for (var weapon : new net.minecraft.world.item.Item[]{ModItems.INFERNO_BLADE, ModItems.EMBER_BOW, ModItems.EMBER_STAFF}) {
+			ItemProperties.register(weapon, EmbercraftMod.id("soulfire"), (stack, level, entity, seed) ->
+				SoulfireHandler.isSoulfireInfused(stack) ? 1.0F : 0.0F
+			);
+		}
+
+		EmbercraftMod.LOGGER.info("Embercraft 3.0 client initialized with custom models, animations & HUD.");
 	}
 }

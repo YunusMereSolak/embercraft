@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "embercraft:soul_ember"
+  },
+  "base": {
+    "item": "embercraft:ember_bow"
+  },
+  "addition": {
+    "item": "embercraft:soul_ember"
+  },
+  "result": {
+    "id": "embercraft:ember_bow",
+    "components": {
+      "embercraft:soulfire_infused": true
+    }
+  }
+}

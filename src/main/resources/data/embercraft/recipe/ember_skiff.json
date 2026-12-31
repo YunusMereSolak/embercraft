@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "CBC",
+    "CCC"
+  ],
+  "key": {
+    "I": {
+      "item": "embercraft:blazing_ingot"
+    },
+    "C": {
+      "item": "minecraft:crying_obsidian"
+    },
+    "B": {
+      "item": "minecraft:oak_boat"
+    }
+  },
+  "result": {
+    "id": "embercraft:ember_skiff",
+    "count": 1
+  }
+}

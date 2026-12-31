@@ -236,7 +236,7 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 				} else if (codexPage == 2) {
 					capture(mc, "codex_page2");
 				}
-				if (codexPage >= 10) {
+				if (codexPage >= 20) {
 					// Exercise screen resize across resolutions & Index button return
 					mc.screen.resize(mc, 854, 480);
 					mc.screen.resize(mc, 1280, 720);
@@ -615,7 +615,9 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 			ModEntities.CINDER_SENTINEL,
 			ModEntities.EMBER_ARROW,
 			ModEntities.EMBER_FLASK,
-			ModEntities.EMBER_POOL
+			ModEntities.EMBER_POOL,
+			ModEntities.CINDER_SALAMANDER,
+			ModEntities.EMBER_SKIFF
 		};
 		for (EntityType<?> type : expected) {
 			var entity = type.create(mc.level);
@@ -629,7 +631,9 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 		mc.getEntityModels().bakeLayer(ModModelLayers.CINDER_SENTINEL);
 		mc.getEntityModels().bakeLayer(ModModelLayers.EMBER_SOVEREIGN);
 		mc.getEntityModels().bakeLayer(ModModelLayers.PHOENIX);
-		LOGGER.info("All 6 custom entity renderers and 3 custom 3D model layers verified cleanly.");
+		mc.getEntityModels().bakeLayer(ModModelLayers.CINDER_SALAMANDER);
+		mc.getEntityModels().bakeLayer(ModModelLayers.EMBER_SKIFF);
+		LOGGER.info("All 8 custom entity renderers and 5 custom 3D model layers verified cleanly.");
 	}
 
 	private static void verifyBossAndSentinelModels(Minecraft mc) {
@@ -694,6 +698,9 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 			"EMBER_BOW pulling predicate must return 0.0 with null entity");
 		require(dimProp.call(new ItemStack(ModItems.PHOENIX_HEART), mc.level, null, 0) == 0.0F,
 			"PHOENIX_HEART dim predicate must return 0.0 in menus/null entity");
+		var chargedProp = ItemProperties.getProperty(new ItemStack(ModItems.AEGIS_OF_EMBERS), ResourceLocation.fromNamespaceAndPath("embercraft", "charged"));
+		var soulProp = ItemProperties.getProperty(new ItemStack(ModItems.INFERNO_BLADE), ResourceLocation.fromNamespaceAndPath("embercraft", "soulfire"));
+		require(chargedProp != null && soulProp != null, "Missing charged/soulfire predicates");
 	}
 
 	private static void verifyPhoenixPoseGeometry(Minecraft mc) {

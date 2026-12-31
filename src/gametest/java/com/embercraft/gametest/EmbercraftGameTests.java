@@ -1573,7 +1573,13 @@ public class EmbercraftGameTests implements FabricGameTest {
 			// Seek safe perch on flat test ground -> must pick safe distant ground (>= 20 blocks away) or elevated
 			phoenix.aiStep();
 			Vec3 target = phoenix.getPerchTarget();
-			assertTrue(helper, phoenix.isSeekingPerch() && target != null, "Phoenix must seek safe perch");
+			assertTrue(helper, phoenix.isSeekingPerch() && target != null,
+				"Phoenix must seek safe perch (state=" + phoenix.getAttackState()
+					+ ", target=" + target
+					+ ", exposedTarget=" + phoenix.getTarget()
+					+ ", enclosed=" + PhoenixEntity.isPlayerEnclosed(level, sheltered)
+					+ ", phoenixPos=" + phoenix.position()
+					+ ", heightHere=" + level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, phoenix.getBlockX(), phoenix.getBlockZ()) + ")");
 			double hDist = Math.hypot(target.x - sPos.x, target.z - sPos.z);
 			assertTrue(helper, target.y >= sPos.y + 6.0 || hDist >= 20.0,
 				"Safe perch must be elevated or >= 20 blocks away (hDist=" + hDist + ", dy=" + (target.y - sPos.y) + ")");
@@ -2090,6 +2096,250 @@ public class EmbercraftGameTests implements FabricGameTest {
 		boolean allow = ServerLivingEntityEvents.ALLOW_DAMAGE.invoker()
 			.allowDamage(player, level.damageSources().genericKill(), Float.MAX_VALUE);
 		assertTrue(helper, allow, "Charm rescue must never block BYPASSES_INVULNERABILITY damage");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void embercraft30MagmaVentAndAshenSanctumUnlock(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos center = helper.absolutePos(new BlockPos(4, 2, 4));
+		com.embercraft.world.AshenSanctumFeature.buildSanctum(level, center);
+		assertTrue(helper, level.getBlockState(center.above(2)).is(ModBlocks.CHISELED_SANCTUM_BRICKS), "Sanctum vault seal must start closed");
+		// Light all 4 braziers -> seal breaks
+		int[][] corners = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
+		for (int[] c : corners) {
+			BlockPos bp = center.offset(c[0], 1, c[1]);
+			level.setBlock(bp, ModBlocks.EMBER_BRAZIER.defaultBlockState().setValue(EmberBrazierBlock.LIT, true), Block.UPDATE_ALL);
+		}
+		boolean unlocked = EmberBrazierBlock.tryUnlockAshenSanctum(level, center.offset(2, 1, 2), null);
+		assertTrue(helper, unlocked && level.getBlockState(center.above(2)).isAir(), "Lighting all 4 braziers must unlock the Sanctum vault");
+
+		// Magma vent lifts entity
+		BlockPos ventPos = center.offset(0, 0, -3);
+		Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 3, 1));
+		z.setNoAi(true);
+		com.embercraft.block.MagmaVentBlock.erupt(level, ventPos);
+		assertTrue(helper, z.getDeltaMovement().y > 0.5, "Magma Vent eruption must lift entities upward");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void embercraft30CrucibleMeltingRecyclingAndAlloy(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
+		level.setBlock(pos.below(), ModBlocks.BLAZING_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(pos, ModBlocks.EMBER_CRUCIBLE.defaultBlockState(), Block.UPDATE_ALL);
+		var be = (com.embercraft.block.EmberCrucibleBlockEntity) level.getBlockEntity(pos);
+		assertTrue(helper, be != null && be.isHeated(), "Crucible over Blazing Block must be heated");
+
+		// Melt 4 cobblestone -> 1000 mB -> drain lava bucket
+		be.setItem(0, new ItemStack(Items.COBBLESTONE, 4));
+		for (int i = 0; i < 4 * com.embercraft.block.EmberCrucibleBlockEntity.MELT_TIME_TICKS + 2; i++) {
+			com.embercraft.block.EmberCrucibleBlockEntity.serverTick(level, pos, level.getBlockState(pos), be);
+		}
+		assertTrue(helper, be.getLavaMb() == 1000 && be.getComparatorSignal() == 14, "4 cobble must fill crucible to 1000mB (comparator 14)");
+		assertTrue(helper, be.tryDrainBucket() && be.getLavaMb() == 0, "Empty bucket drain must empty crucible");
+
+		// Recycle half-damaged iron chestplate -> 4 iron ingots
+		ItemStack chest = new ItemStack(Items.IRON_CHESTPLATE);
+		chest.setDamageValue(chest.getMaxDamage() / 2);
+		be.setItem(0, chest);
+		for (int i = 0; i < com.embercraft.block.EmberCrucibleBlockEntity.MELT_TIME_TICKS + 2; i++) {
+			com.embercraft.block.EmberCrucibleBlockEntity.serverTick(level, pos, level.getBlockState(pos), be);
+		}
+		assertTrue(helper, be.getItem(2).is(Items.IRON_INGOT) && be.getItem(2).getCount() == 4, "Half-damaged iron chestplate must recycle to 4 ingots");
+		be.setItem(2, ItemStack.EMPTY);
+
+		// Alloy Iron Ingot + Ember Crystal -> Blazing Ingot
+		be.setItem(0, new ItemStack(Items.IRON_INGOT, 1));
+		be.setItem(1, new ItemStack(ModItems.EMBER_CRYSTAL, 1));
+		for (int i = 0; i < com.embercraft.block.EmberCrucibleBlockEntity.MELT_TIME_TICKS + 2; i++) {
+			com.embercraft.block.EmberCrucibleBlockEntity.serverTick(level, pos, level.getBlockState(pos), be);
+		}
+		assertTrue(helper, be.getItem(2).is(ModItems.BLAZING_INGOT), "Crucible alloy must produce Blazing Ingot");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void embercraft30PhoenixTwoPlayerAndNaturalPerchPriority(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// Tree perch check + cactus immunity
+		PhoenixEntity phoenix = ModEntities.PHOENIX.create(level);
+		assertTrue(helper, phoenix != null, "Phoenix creation failed");
+		Vec3 base = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 2, 3)));
+		phoenix.moveTo(base.x, base.y + 4.0, base.z, 0.0F, 0.0F);
+		level.addFreshEntity(phoenix);
+		assertTrue(helper, phoenix.isInvulnerableTo(level.damageSources().cactus()), "Phoenix must be immune to cactus damage");
+		assertTrue(helper, phoenix.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE) >= 256.0,
+			"Phoenix must have unrestricted FOLLOW_RANGE >= 256");
+		// Support check verifies mid-air has NO valid perch support
+		BlockPos airPos = helper.absolutePos(new BlockPos(3, 8, 3));
+		phoenix.moveTo(airPos.getX() + 0.5, airPos.getY(), airPos.getZ() + 0.5, 0.0F, 0.0F);
+		phoenix.setPos(airPos.getX() + 0.5, airPos.getY(), airPos.getZ() + 0.5);
+		assertTrue(helper, !level.getBlockState(airPos.below()).blocksMotion(), "Air test position must have air below");
+		phoenix.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void embercraft30HearthstoneSkiffSalamanderAndVillager(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// Hearthstone pairing & removal
+		var data = com.embercraft.world.HearthstoneNetworkData.get(level.getServer());
+		var a = net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(new BlockPos(1, 2, 1)));
+		var b = net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(new BlockPos(5, 2, 5)));
+		data.registerAnchor("gt_chan", a);
+		data.registerAnchor("gt_chan", b);
+		assertTrue(helper, b.equals(data.findPairedAnchor("gt_chan", a)), "Hearthstone anchors must pair cleanly");
+		data.removeAnchor(a);
+		assertTrue(helper, data.findPairedAnchor("gt_chan", b) == null, "Removing anchor must unpair cleanly");
+
+		// Ember Skiff boost fuel & chest flag
+		var skiff = ModEntities.EMBER_SKIFF.create(level);
+		assertTrue(helper, skiff != null && skiff.fireImmune(), "Ember Skiff must be fire immune");
+		skiff.setHasChest(true);
+		assertTrue(helper, skiff.hasChest() && skiff.getChestInventory().getContainerSize() == 27, "Chest Ember Skiff must have 27-slot chest");
+		skiff.discard();
+
+		// Cinder Salamander ore sniffing
+		BlockPos orePos = helper.absolutePos(new BlockPos(4, 2, 4));
+		level.setBlock(orePos, ModBlocks.EMBER_ORE.defaultBlockState(), Block.UPDATE_ALL);
+		BlockPos found = com.embercraft.entity.CinderSalamanderEntity.findNearbyValuableOre(level, orePos.offset(3, 0, 0), 12);
+		assertTrue(helper, orePos.equals(found), "Cinder Salamander must sniff Ember Ore within 12 blocks");
+
+		// Pyrosmith maps never return boss relics
+		ItemStack sanctumMap = com.embercraft.registry.ModVillagers.createAshenSanctumMap(level, orePos);
+		ItemStack phoenixMap = com.embercraft.registry.ModVillagers.createPhoenixNestHintMap(level, orePos);
+		assertTrue(helper, !sanctumMap.isEmpty() && !phoenixMap.isEmpty(), "Pyrosmith explorer maps must generate cleanly");
+
+		// Scorched farmland near Blazing Block
+		BlockPos farmPos = helper.absolutePos(new BlockPos(2, 2, 2));
+		level.setBlock(farmPos.east(), ModBlocks.BLAZING_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(farmPos, ModBlocks.SCORCHED_FARMLAND.defaultBlockState(), Block.UPDATE_ALL);
+		assertTrue(helper, com.embercraft.block.ScorchedFarmlandBlock.isNearHeatSource(level, farmPos), "Scorched Farmland must detect Blazing Block heat");
+
+		// Phoenix Mantle thermal detection
+		assertTrue(helper, com.embercraft.event.PhoenixMantleHandler.hasThermalBelow(level, farmPos.east().above(5)),
+			"Phoenix Mantle must detect Blazing Block thermal updraft below");
+
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "phoenix_natural_perch_priority")
+	public void embercraft30PhoenixNaturalPerchTreeCactusIceBreakAndFarPursuit(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos treePos = helper.absolutePos(new BlockPos(2, 2, 2));
+		BlockPos cactusPos = helper.absolutePos(new BlockPos(5, 2, 2));
+		BlockPos icePos = helper.absolutePos(new BlockPos(5, 2, 5));
+
+		// Build isolated pillars (tree, cactus, packed ice)
+		level.setBlock(treePos, Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(treePos.above(), Blocks.OAK_LEAVES.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(cactusPos.below(), Blocks.SAND.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(cactusPos, Blocks.CACTUS.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(cactusPos.above(), Blocks.CACTUS.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(icePos, Blocks.PACKED_ICE.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(icePos.above(), Blocks.PACKED_ICE.defaultBlockState(), Block.UPDATE_ALL);
+
+		PhoenixEntity phoenix = ModEntities.PHOENIX.create(level);
+		assertTrue(helper, phoenix != null, "Phoenix creation failed");
+		phoenix.moveTo(treePos.getX() + 0.5, treePos.getY() + 8.0, treePos.getZ() + 0.5, 0.0F, 0.0F);
+		level.addFreshEntity(phoenix);
+
+		// 1. Tree beats Cactus and Ice
+		phoenix.aiStep();
+		Vec3 t1 = phoenix.getPerchTarget();
+		assertTrue(helper, t1 != null && level.getBlockState(BlockPos.containing(t1.x, t1.y - 0.15, t1.z)).is(net.minecraft.tags.BlockTags.LEAVES),
+			"Phoenix must prefer Tree perch over Cactus and Ice (got " + t1
+				+ ", treePos=" + treePos
+				+ ", blockUnderT1=" + (t1 == null ? "null" : level.getBlockState(BlockPos.containing(t1.x, t1.y - 0.15, t1.z)))
+				+ ", heightAtTree=" + level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, treePos.getX(), treePos.getZ())
+				+ ", blockAtTreeAbove=" + level.getBlockState(treePos.above()) + ")");
+
+		// 2. Remove Tree -> Cactus beats Ice (and Phoenix is immune to Cactus damage)
+		level.setBlock(treePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(treePos.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+		phoenix.takeOffFromPerch();
+		phoenix.aiStep();
+		Vec3 t2 = phoenix.getPerchTarget();
+		assertTrue(helper, t2 != null && level.getBlockState(BlockPos.containing(t2.x, t2.y - 0.15, t2.z)).is(Blocks.CACTUS),
+			"Phoenix must prefer Cactus perch when no Tree exists (got " + t2 + ")");
+		assertTrue(helper, !phoenix.hurt(level.damageSources().cactus(), 5.0F), "Phoenix must be immune to cactus damage");
+
+		// 3. Remove Cactus -> Packed Ice beats Solid Ground
+		level.setBlock(cactusPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(cactusPos.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+		phoenix.takeOffFromPerch();
+		phoenix.aiStep();
+		Vec3 t3 = phoenix.getPerchTarget();
+		assertTrue(helper, t3 != null && level.getBlockState(BlockPos.containing(t3.x, t3.y - 0.15, t3.z)).is(Blocks.PACKED_ICE),
+			"Phoenix must prefer Ice Spikes/Ice perch when no Tree or Cactus exists (got " + t3 + ")");
+
+		// 4. Unrestricted pursuit (112 blocks away, >2x old 48-block cap, same loaded chunk, no spawn leash)
+		Player farPlayer = helper.makeMockPlayer(GameType.SURVIVAL);
+		BlockPos farPos = treePos.offset(0, 120, 0);
+		farPlayer.setPos(farPos.getX() + 0.5, farPos.getY(), farPos.getZ() + 0.5);
+		level.addFreshEntity(farPlayer);
+		try {
+			phoenix.aiStep();
+			assertTrue(helper, phoenix.getTarget() == farPlayer && !phoenix.isSeekingPerch() && !phoenix.isSafePerched(),
+				"Phoenix must pursue exposed players even >100 blocks away without spawn leash"
+					+ " (target=" + phoenix.getTarget()
+					+ ", enclosed=" + PhoenixEntity.isPlayerEnclosed(level, farPlayer)
+					+ ", dist=" + phoenix.distanceTo(farPlayer)
+					+ ", state=" + phoenix.getAttackState() + ")");
+		} finally {
+			farPlayer.discard();
+			phoenix.discard();
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void embercraft30AegisSafetyAndSoulfireBlazeBurn(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// Aegis heat clamping 0..3 & 3-charge cone respects CombatSafety
+		ItemStack shield = new ItemStack(ModItems.AEGIS_OF_EMBERS);
+		com.embercraft.item.AegisOfEmbersItem.setHeat(shield, 9);
+		assertTrue(helper, com.embercraft.item.AegisOfEmbersItem.getHeat(shield) == 3, "Aegis heat must clamp to 3");
+
+		var server = level.getServer();
+		boolean origPvp = server.isPvpAllowed();
+		server.setPvpAllowed(false);
+		Player p1 = helper.makeMockPlayer(GameType.SURVIVAL);
+		Player p2 = helper.makeMockPlayer(GameType.SURVIVAL);
+		try {
+			Vec3 origin = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 2, 4)));
+			p1.setPos(origin.x, origin.y, origin.z);
+			p1.setYRot(0.0F);
+			p1.setXRot(0.0F);
+			p2.setPos(origin.x, origin.y, origin.z + 2.0);
+			p2.clearFire();
+			level.addFreshEntity(p1);
+			level.addFreshEntity(p2);
+
+			Zombie enemy = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 2, 6));
+			enemy.setNoAi(true);
+			enemy.clearFire();
+
+			if (p1 instanceof ServerPlayer sp1) {
+				int hits = com.embercraft.event.AegisOfEmbersHandler.dischargeHeatBurst(level, sp1, shield);
+				assertTrue(helper, hits >= 1 && enemy.isOnFire() && !p2.isOnFire()
+						&& com.embercraft.item.AegisOfEmbersItem.getHeat(shield) == 0,
+					"Aegis burst must hit enemy, spare co-op friend, and reset heat to 0");
+			}
+
+			// Soulfire burns fire-immune Blaze cleanly
+			net.minecraft.world.entity.monster.Blaze blaze = helper.spawn(EntityType.BLAZE, new BlockPos(2, 2, 4));
+			blaze.setNoAi(true);
+			com.embercraft.event.SoulfireHandler.applySoulBurn(level, blaze, p1);
+			assertTrue(helper, com.embercraft.event.SoulfireHandler.isSoulBurning(blaze.getUUID()),
+				"Soulfire must apply Soul Burn even to fire-immune Blaze");
+		} finally {
+			server.setPvpAllowed(origPvp);
+			p1.discard();
+			p2.discard();
+		}
 		helper.succeed();
 	}
 

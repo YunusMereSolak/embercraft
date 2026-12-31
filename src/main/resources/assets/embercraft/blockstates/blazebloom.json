@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "embercraft:block/blazebloom"
+    },
+    "lit=true": {
+      "model": "embercraft:block/blazebloom_lit"
+    }
+  }
+}

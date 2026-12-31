@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "embercraft:block/hearthstone_anchor"
+    }
+  }
+}

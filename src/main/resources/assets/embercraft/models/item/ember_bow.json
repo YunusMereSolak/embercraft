@@ -93,6 +93,35 @@
         "pull": 0.9
       },
       "model": "embercraft:item/ember_bow_pulling_2"
+    },
+    {
+      "predicate": {
+        "embercraft:soulfire": 1.0
+      },
+      "model": "embercraft:item/ember_bow_soul"
+    },
+    {
+      "predicate": {
+        "embercraft:soulfire": 1.0,
+        "pulling": 1
+      },
+      "model": "embercraft:item/ember_bow_soul_pulling_0"
+    },
+    {
+      "predicate": {
+        "embercraft:soulfire": 1.0,
+        "pulling": 1,
+        "pull": 0.65
+      },
+      "model": "embercraft:item/ember_bow_soul_pulling_1"
+    },
+    {
+      "predicate": {
+        "embercraft:soulfire": 1.0,
+        "pulling": 1,
+        "pull": 0.9
+      },
+      "model": "embercraft:item/ember_bow_soul_pulling_2"
     }
   ]
 }

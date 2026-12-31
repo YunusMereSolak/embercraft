@@ -29,7 +29,17 @@ class ModAssetsAndDataTest {
 		"deepslate_ember_ore",
 		"blazing_block",
 		"ember_brazier",
-		"phoenix_egg"
+		"phoenix_egg",
+		"sanctum_bricks",
+		"chiseled_sanctum_bricks",
+		"magma_vent",
+		"ember_crucible",
+		"scorched_farmland",
+		"ashberry_bush",
+		"blazebloom",
+		"ashen_glass",
+		"ember_lantern",
+		"hearthstone_anchor"
 	);
 
 	private static final List<String> ITEM_IDS = List.of(
@@ -55,13 +65,25 @@ class ModAssetsAndDataTest {
 		"ember_boots",
 		"cinder_sentinel_spawn_egg",
 		"ember_sovereign_spawn_egg",
-		"phoenix_spawn_egg"
+		"phoenix_spawn_egg",
+		"ember_armor_trim_smithing_template",
+		"phoenix_feather",
+		"phoenix_mantle",
+		"cinder_salamander_spawn_egg",
+		"aegis_of_embers",
+		"soul_ember",
+		"ashberry",
+		"blazebloom_pollen",
+		"ember_seal",
+		"ember_skiff",
+		"chest_ember_skiff"
 	);
 
 	private static final List<String> ENTITY_LOOT_IDS = List.of(
 		"cinder_sentinel",
 		"ember_sovereign",
-		"phoenix"
+		"phoenix",
+		"cinder_salamander"
 	);
 
 	private static final List<String> ENCHANTMENT_IDS = List.of(
@@ -80,7 +102,16 @@ class ModAssetsAndDataTest {
 		"slay_sovereign",
 		"find_phoenix_egg",
 		"phoenix_rebirth",
-		"slay_phoenix"
+		"slay_phoenix",
+		"ashen_sanctum",
+		"phoenix_mantle",
+		"tame_salamander",
+		"perfect_parry",
+		"ember_crucible",
+		"soulfire_infusion",
+		"volcanic_harvest",
+		"hearthstone_travel",
+		"ember_skiff"
 	);
 
 	@Test
@@ -123,7 +154,7 @@ class ModAssetsAndDataTest {
 		Path soundsJsonPath = ASSETS.resolve("sounds.json");
 		assertTrue(Files.exists(soundsJsonPath), "Missing sounds.json");
 		JsonObject sounds = JsonParser.parseString(Files.readString(soundsJsonPath)).getAsJsonObject();
-		assertEquals(18, sounds.size(), "Expected 18 custom synthesized sound events");
+		assertEquals(40, sounds.size(), "Expected 40 custom synthesized sound events");
 
 		JsonObject en = JsonParser.parseString(Files.readString(ASSETS.resolve("lang/en_us.json"))).getAsJsonObject();
 		JsonObject tr = JsonParser.parseString(Files.readString(ASSETS.resolve("lang/tr_tr.json"))).getAsJsonObject();
@@ -181,8 +212,10 @@ class ModAssetsAndDataTest {
 				assertModelAndTexturesExist(modelRef);
 			}
 
-			Path itemModelPath = ASSETS.resolve("models/item/" + blockId + ".json");
-			assertTrue(Files.exists(itemModelPath), "Missing item model for block " + blockId);
+			if (!blockId.equals("ashberry_bush")) {
+				Path itemModelPath = ASSETS.resolve("models/item/" + blockId + ".json");
+				assertTrue(Files.exists(itemModelPath), "Missing item model for block " + blockId);
+			}
 
 			Path lootTablePath = DATA.resolve("loot_table/blocks/" + blockId + ".json");
 			assertTrue(Files.exists(lootTablePath), "Missing loot table for block " + blockId);
@@ -305,7 +338,11 @@ class ModAssetsAndDataTest {
 			ModCriteria.EVENT_CHARM_RESCUE,
 			ModCriteria.EVENT_PHOENIX_REBIRTH,
 			ModCriteria.EVENT_SLAY_SOVEREIGN,
-			ModCriteria.EVENT_SLAY_PHOENIX
+			ModCriteria.EVENT_SLAY_PHOENIX,
+			ModCriteria.EVENT_ASHEN_SANCTUM,
+			ModCriteria.EVENT_PARRY_AEGIS,
+			ModCriteria.EVENT_SOULFIRE_INFUSE,
+			ModCriteria.EVENT_HEARTHSTONE_TP
 		);
 
 		Path advRecipesDir = DATA.resolve("advancement/recipes");

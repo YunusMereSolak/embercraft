@@ -1,0 +1,37 @@
+{
+  "parent": "embercraft:root",
+  "display": {
+    "icon": {
+      "id": "embercraft:ashberry"
+    },
+    "title": {
+      "translate": "advancement.embercraft.volcanic_harvest.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.volcanic_harvest.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "req": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "embercraft:ashberry"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "req"
+    ]
+  ]
+}

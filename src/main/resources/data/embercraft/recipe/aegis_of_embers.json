@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "ISI",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "embercraft:blazing_ingot"
+    },
+    "C": {
+      "item": "embercraft:ember_crystal"
+    },
+    "S": {
+      "item": "minecraft:shield"
+    }
+  },
+  "result": {
+    "id": "embercraft:aegis_of_embers",
+    "count": 1
+  }
+}

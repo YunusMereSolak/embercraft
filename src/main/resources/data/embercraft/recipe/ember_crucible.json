@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "OKO",
+    "OCO"
+  ],
+  "key": {
+    "I": {
+      "item": "embercraft:blazing_ingot"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "K": {
+      "item": "minecraft:cauldron"
+    },
+    "C": {
+      "item": "embercraft:ember_crystal"
+    }
+  },
+  "result": {
+    "id": "embercraft:ember_crucible",
+    "count": 1
+  }
+}

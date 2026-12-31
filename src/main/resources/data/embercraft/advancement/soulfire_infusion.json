@@ -1,0 +1,31 @@
+{
+  "parent": "embercraft:solar_flare",
+  "display": {
+    "icon": {
+      "id": "embercraft:soul_ember"
+    },
+    "title": {
+      "translate": "advancement.embercraft.soulfire_infusion.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.soulfire_infusion.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "req": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "soulfire_infuse"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "req"
+    ]
+  ]
+}

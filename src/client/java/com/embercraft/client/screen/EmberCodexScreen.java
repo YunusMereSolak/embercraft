@@ -24,10 +24,12 @@ public class EmberCodexScreen extends Screen {
 
 	private final List<CodexPage> pages = buildPages();
 	private int pageIndex;
+	private int tocPage;
 	private final List<HoverSlot> currentHoverSlots = new ArrayList<>();
 	private Button prevBtn;
 	private Button nextBtn;
 	private Button tocBtn;
+	private Button tocToggleBtn;
 	private final List<Button> chapterButtons = new ArrayList<>();
 
 	public EmberCodexScreen() {
@@ -58,17 +60,24 @@ public class EmberCodexScreen extends Screen {
 			Button.builder(Component.literal(">"), b -> setPage(this.pageIndex + 1))
 				.bounds(left + BOOK_W - 38, top + BOOK_H - 24, 24, 18).build()
 		);
+		this.tocToggleBtn = this.addRenderableWidget(
+			Button.builder(Component.translatable("codex.embercraft.toc.more"), b -> {
+				this.tocPage = this.tocPage == 0 ? 1 : 0;
+				updateButtonVisibility();
+			}).bounds(left + BOOK_W / 2 - 42, top + 148, 84, 16).build()
+		);
 
-		// Clickable Table of Contents buttons (visible only on page 0)
+		// Clickable Table of Contents buttons (2 pages of 10 chapters each)
 		for (int i = 1; i < this.pages.size(); i++) {
 			final int target = i;
-			int col = (i - 1) / 5;
-			int row = (i - 1) % 5;
+			int local = (i - 1) % 10;
+			int col = local / 5;
+			int row = local % 5;
 			int bx = left + 16 + col * 130;
-			int by = top + 34 + row * 23;
+			int by = top + 32 + row * 22;
 			Button btn = this.addRenderableWidget(
 				Button.builder(Component.translatable(this.pages.get(i).titleKey), b -> setPage(target))
-					.bounds(bx, by, 122, 20).build()
+					.bounds(bx, by, 122, 19).build()
 			);
 			this.chapterButtons.add(btn);
 		}
@@ -85,8 +94,10 @@ public class EmberCodexScreen extends Screen {
 		this.nextBtn.active = this.pageIndex < this.pages.size() - 1;
 		this.tocBtn.active = this.pageIndex != 0;
 		boolean showToc = this.pageIndex == 0;
-		for (Button b : this.chapterButtons) {
-			b.visible = showToc;
+		this.tocToggleBtn.visible = showToc;
+		this.tocToggleBtn.setMessage(Component.translatable(this.tocPage == 0 ? "codex.embercraft.toc.more" : "codex.embercraft.toc.back"));
+		for (int i = 0; i < this.chapterButtons.size(); i++) {
+			this.chapterButtons.get(i).visible = showToc && ((i / 10) == this.tocPage);
 		}
 	}
 
@@ -268,6 +279,65 @@ public class EmberCodexScreen extends Screen {
 			"codex.embercraft.p10.title", "codex.embercraft.p10.sub", "codex.embercraft.p10.body",
 			s(ModItems.PHOENIX_HEART),
 			null, ItemStack.EMPTY, "codex.embercraft.p10.extra"
+		));
+		// Embercraft 3.0 chapters (p11 - p20)
+		p.add(new CodexPage(
+			"codex.embercraft.p11.title", "codex.embercraft.p11.sub", "codex.embercraft.p11.body",
+			s(ModBlocks.MAGMA_VENT),
+			new ItemStack[]{s(Items.BASALT), cry, s(Items.BASALT), s(Items.MAGMA_BLOCK), s(Items.IRON_BARS), s(Items.MAGMA_BLOCK), s(Items.BASALT), s(Items.REDSTONE), s(Items.BASALT)},
+			s(ModBlocks.MAGMA_VENT), "codex.embercraft.p11.extra"
+		));
+		p.add(new CodexPage(
+			"codex.embercraft.p12.title", "codex.embercraft.p12.sub", "codex.embercraft.p12.body",
+			s(ModItems.PHOENIX_MANTLE),
+			new ItemStack[]{e, s(ModItems.PHOENIX_HEART), e, ing, s(Items.ELYTRA), ing, e, s(ModItems.PHOENIX_FEATHER), e},
+			s(ModItems.PHOENIX_MANTLE), "codex.embercraft.p12.extra"
+		));
+		p.add(new CodexPage(
+			"codex.embercraft.p13.title", "codex.embercraft.p13.sub", "codex.embercraft.p13.body",
+			s(ModItems.CINDER_SALAMANDER_SPAWN_EGG),
+			null, ItemStack.EMPTY, "codex.embercraft.p13.extra"
+		));
+		p.add(new CodexPage(
+			"codex.embercraft.p14.title", "codex.embercraft.p14.sub", "codex.embercraft.p14.body",
+			s(ModItems.AEGIS_OF_EMBERS),
+			new ItemStack[]{ing, cry, ing, ing, s(Items.SHIELD), ing, e, ing, e},
+			s(ModItems.AEGIS_OF_EMBERS), "codex.embercraft.p14.extra"
+		));
+		p.add(new CodexPage(
+			"codex.embercraft.p15.title", "codex.embercraft.p15.sub", "codex.embercraft.p15.body",
+			s(ModBlocks.EMBER_CRUCIBLE),
+			new ItemStack[]{ing, e, ing, s(Items.OBSIDIAN), s(Items.CAULDRON), s(Items.OBSIDIAN), s(Items.OBSIDIAN), cry, s(Items.OBSIDIAN)},
+			s(ModBlocks.EMBER_CRUCIBLE), "codex.embercraft.p15.extra"
+		));
+		p.add(new CodexPage(
+			"codex.embercraft.p16.title", "codex.embercraft.p16.sub", "codex.embercraft.p16.body",
+			s(ModItems.SOUL_EMBER),
+			new ItemStack[]{e, s(Items.SOUL_SOIL), e, s(Items.SOUL_SOIL), cry, s(Items.SOUL_SOIL), e, s(Items.SOUL_SOIL), e},
+			s(ModItems.SOUL_EMBER), "codex.embercraft.p16.extra"
+		));
+		p.add(new CodexPage(
+			"codex.embercraft.p17.title", "codex.embercraft.p17.sub", "codex.embercraft.p17.body",
+			s(ModItems.ASHBERRY),
+			new ItemStack[]{ing, ing, ing, ing, s(ModItems.BLAZEBLOOM_POLLEN), ing, ing, ing, ing},
+			s(ModBlocks.EMBER_LANTERN), "codex.embercraft.p17.extra"
+		));
+		p.add(new CodexPage(
+			"codex.embercraft.p18.title", "codex.embercraft.p18.sub", "codex.embercraft.p18.body",
+			s(ModBlocks.HEARTHSTONE_ANCHOR),
+			new ItemStack[]{s(Items.OBSIDIAN), s(ModItems.EMBER_CORE), s(Items.OBSIDIAN), ing, s(Items.LODESTONE), ing, s(Items.OBSIDIAN), s(ModBlocks.EMBER_BRAZIER), s(Items.OBSIDIAN)},
+			s(ModBlocks.HEARTHSTONE_ANCHOR), "codex.embercraft.p18.extra"
+		));
+		p.add(new CodexPage(
+			"codex.embercraft.p19.title", "codex.embercraft.p19.sub", "codex.embercraft.p19.body",
+			s(ModBlocks.EMBER_CRUCIBLE),
+			null, ItemStack.EMPTY, "codex.embercraft.p19.extra"
+		));
+		p.add(new CodexPage(
+			"codex.embercraft.p20.title", "codex.embercraft.p20.sub", "codex.embercraft.p20.body",
+			s(ModItems.EMBER_SKIFF),
+			new ItemStack[]{ing, e, ing, s(Items.CRYING_OBSIDIAN), s(Items.OAK_BOAT), s(Items.CRYING_OBSIDIAN), s(Items.CRYING_OBSIDIAN), s(Items.CRYING_OBSIDIAN), s(Items.CRYING_OBSIDIAN)},
+			s(ModItems.EMBER_SKIFF), "codex.embercraft.p20.extra"
 		));
 		return p;
 	}

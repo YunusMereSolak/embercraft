@@ -1,110 +1,42 @@
 {
-  "entity.cinder_sentinel.ambient": {
-    "subtitle": "subtitles.embercraft.cinder_sentinel.ambient",
-    "sounds": [
-      "embercraft:entity/cinder_sentinel/ambient"
-    ]
-  },
-  "entity.cinder_sentinel.hurt": {
-    "subtitle": "subtitles.embercraft.cinder_sentinel.hurt",
-    "sounds": [
-      "embercraft:entity/cinder_sentinel/hurt"
-    ]
-  },
-  "entity.cinder_sentinel.death": {
-    "subtitle": "subtitles.embercraft.cinder_sentinel.death",
-    "sounds": [
-      "embercraft:entity/cinder_sentinel/death"
-    ]
-  },
-  "entity.cinder_sentinel.quench": {
-    "subtitle": "subtitles.embercraft.cinder_sentinel.quench",
-    "sounds": [
-      "embercraft:entity/cinder_sentinel/quench"
-    ]
-  },
-  "entity.cinder_sentinel.shoot": {
-    "subtitle": "subtitles.embercraft.cinder_sentinel.shoot",
-    "sounds": [
-      "embercraft:entity/cinder_sentinel/shoot"
-    ]
-  },
-  "entity.ember_sovereign.ambient": {
-    "subtitle": "subtitles.embercraft.ember_sovereign.ambient",
-    "sounds": [
-      "embercraft:entity/ember_sovereign/ambient"
-    ]
-  },
-  "entity.ember_sovereign.hurt": {
-    "subtitle": "subtitles.embercraft.ember_sovereign.hurt",
-    "sounds": [
-      "embercraft:entity/ember_sovereign/hurt"
-    ]
-  },
-  "entity.ember_sovereign.death": {
-    "subtitle": "subtitles.embercraft.ember_sovereign.death",
-    "sounds": [
-      "embercraft:entity/ember_sovereign/death"
-    ]
-  },
-  "entity.ember_sovereign.roar": {
-    "subtitle": "subtitles.embercraft.ember_sovereign.roar",
-    "sounds": [
-      "embercraft:entity/ember_sovereign/roar"
-    ]
-  },
-  "entity.ember_sovereign.slam": {
-    "subtitle": "subtitles.embercraft.ember_sovereign.slam",
-    "sounds": [
-      "embercraft:entity/ember_sovereign/slam"
-    ]
-  },
-  "entity.phoenix.ambient": {
-    "subtitle": "subtitles.embercraft.phoenix.ambient",
-    "sounds": [
-      "embercraft:entity/phoenix/ambient"
-    ]
-  },
-  "entity.phoenix.hurt": {
-    "subtitle": "subtitles.embercraft.phoenix.hurt",
-    "sounds": [
-      "embercraft:entity/phoenix/hurt"
-    ]
-  },
-  "entity.phoenix.death": {
-    "subtitle": "subtitles.embercraft.phoenix.death",
-    "sounds": [
-      "embercraft:entity/phoenix/death"
-    ]
-  },
-  "entity.phoenix.flap": {
-    "subtitle": "subtitles.embercraft.phoenix.flap",
-    "sounds": [
-      "embercraft:entity/phoenix/flap"
-    ]
-  },
-  "entity.phoenix.screech": {
-    "subtitle": "subtitles.embercraft.phoenix.screech",
-    "sounds": [
-      "embercraft:entity/phoenix/screech"
-    ]
-  },
-  "entity.phoenix.rebirth_collapse": {
-    "subtitle": "subtitles.embercraft.phoenix.rebirth_collapse",
-    "sounds": [
-      "embercraft:entity/phoenix/rebirth_collapse"
-    ]
-  },
-  "entity.phoenix.rebirth_charge": {
-    "subtitle": "subtitles.embercraft.phoenix.rebirth_charge",
-    "sounds": [
-      "embercraft:entity/phoenix/rebirth_charge"
-    ]
-  },
-  "entity.phoenix.rebirth_burst": {
-    "subtitle": "subtitles.embercraft.phoenix.rebirth_burst",
-    "sounds": [
-      "embercraft:entity/phoenix/rebirth_burst"
-    ]
-  }
+  "entity.cinder_sentinel.ambient": {"subtitle": "subtitles.embercraft.cinder_sentinel.ambient", "sounds": ["embercraft:entity/cinder_sentinel/ambient"]},
+  "entity.cinder_sentinel.hurt": {"subtitle": "subtitles.embercraft.cinder_sentinel.hurt", "sounds": ["embercraft:entity/cinder_sentinel/hurt"]},
+  "entity.cinder_sentinel.death": {"subtitle": "subtitles.embercraft.cinder_sentinel.death", "sounds": ["embercraft:entity/cinder_sentinel/death"]},
+  "entity.cinder_sentinel.quench": {"subtitle": "subtitles.embercraft.cinder_sentinel.quench", "sounds": ["embercraft:entity/cinder_sentinel/quench"]},
+  "entity.cinder_sentinel.shoot": {"subtitle": "subtitles.embercraft.cinder_sentinel.shoot", "sounds": ["embercraft:entity/cinder_sentinel/shoot"]},
+  "entity.ember_sovereign.ambient": {"subtitle": "subtitles.embercraft.ember_sovereign.ambient", "sounds": ["embercraft:entity/ember_sovereign/ambient"]},
+  "entity.ember_sovereign.hurt": {"subtitle": "subtitles.embercraft.ember_sovereign.hurt", "sounds": ["embercraft:entity/ember_sovereign/hurt"]},
+  "entity.ember_sovereign.death": {"subtitle": "subtitles.embercraft.ember_sovereign.death", "sounds": ["embercraft:entity/ember_sovereign/death"]},
+  "entity.ember_sovereign.roar": {"subtitle": "subtitles.embercraft.ember_sovereign.roar", "sounds": ["embercraft:entity/ember_sovereign/roar"]},
+  "entity.ember_sovereign.slam": {"subtitle": "subtitles.embercraft.ember_sovereign.slam", "sounds": ["embercraft:entity/ember_sovereign/slam"]},
+  "entity.phoenix.ambient": {"subtitle": "subtitles.embercraft.phoenix.ambient", "sounds": ["embercraft:entity/phoenix/ambient"]},
+  "entity.phoenix.hurt": {"subtitle": "subtitles.embercraft.phoenix.hurt", "sounds": ["embercraft:entity/phoenix/hurt"]},
+  "entity.phoenix.death": {"subtitle": "subtitles.embercraft.phoenix.death", "sounds": ["embercraft:entity/phoenix/death"]},
+  "entity.phoenix.flap": {"subtitle": "subtitles.embercraft.phoenix.flap", "sounds": ["embercraft:entity/phoenix/flap"]},
+  "entity.phoenix.screech": {"subtitle": "subtitles.embercraft.phoenix.screech", "sounds": ["embercraft:entity/phoenix/screech"]},
+  "entity.phoenix.rebirth_collapse": {"subtitle": "subtitles.embercraft.phoenix.rebirth_collapse", "sounds": ["embercraft:entity/phoenix/rebirth_collapse"]},
+  "entity.phoenix.rebirth_charge": {"subtitle": "subtitles.embercraft.phoenix.rebirth_charge", "sounds": ["embercraft:entity/phoenix/rebirth_charge"]},
+  "entity.phoenix.rebirth_burst": {"subtitle": "subtitles.embercraft.phoenix.rebirth_burst", "sounds": ["embercraft:entity/phoenix/rebirth_burst"]},
+  "block.magma_vent.erupt": {"subtitle": "subtitles.embercraft.magma_vent.erupt", "sounds": ["embercraft:block/magma_vent/erupt"]},
+  "block.magma_vent.hiss": {"subtitle": "subtitles.embercraft.magma_vent.hiss", "sounds": ["embercraft:block/magma_vent/hiss"]},
+  "block.sanctum.unlock": {"subtitle": "subtitles.embercraft.sanctum.unlock", "sounds": ["embercraft:block/sanctum/unlock"]},
+  "block.ember_crucible.melt": {"subtitle": "subtitles.embercraft.ember_crucible.melt", "sounds": ["embercraft:block/ember_crucible/melt"]},
+  "block.ember_crucible.pour": {"subtitle": "subtitles.embercraft.ember_crucible.pour", "sounds": ["embercraft:block/ember_crucible/pour"]},
+  "block.ember_crucible.recycle": {"subtitle": "subtitles.embercraft.ember_crucible.recycle", "sounds": ["embercraft:block/ember_crucible/recycle"]},
+  "block.hearthstone.channel": {"subtitle": "subtitles.embercraft.hearthstone.channel", "sounds": ["embercraft:block/hearthstone/channel"]},
+  "block.hearthstone.teleport": {"subtitle": "subtitles.embercraft.hearthstone.teleport", "sounds": ["embercraft:block/hearthstone/teleport"]},
+  "block.hearthstone.link": {"subtitle": "subtitles.embercraft.hearthstone.link", "sounds": ["embercraft:block/hearthstone/link"]},
+  "item.phoenix_mantle.updraft": {"subtitle": "subtitles.embercraft.phoenix_mantle.updraft", "sounds": ["embercraft:item/phoenix_mantle/updraft"]},
+  "item.phoenix_mantle.land": {"subtitle": "subtitles.embercraft.phoenix_mantle.land", "sounds": ["embercraft:item/phoenix_mantle/land"]},
+  "item.aegis.parry": {"subtitle": "subtitles.embercraft.aegis.parry", "sounds": ["embercraft:item/aegis/parry"]},
+  "item.aegis.burst": {"subtitle": "subtitles.embercraft.aegis.burst", "sounds": ["embercraft:item/aegis/burst"]},
+  "item.soulfire.infuse": {"subtitle": "subtitles.embercraft.soulfire.infuse", "sounds": ["embercraft:item/soulfire/infuse"]},
+  "item.soulfire.burn": {"subtitle": "subtitles.embercraft.soulfire.burn", "sounds": ["embercraft:item/soulfire/burn"]},
+  "entity.cinder_salamander.ambient": {"subtitle": "subtitles.embercraft.cinder_salamander.ambient", "sounds": ["embercraft:entity/cinder_salamander/ambient"]},
+  "entity.cinder_salamander.hurt": {"subtitle": "subtitles.embercraft.cinder_salamander.hurt", "sounds": ["embercraft:entity/cinder_salamander/hurt"]},
+  "entity.cinder_salamander.death": {"subtitle": "subtitles.embercraft.cinder_salamander.death", "sounds": ["embercraft:entity/cinder_salamander/death"]},
+  "entity.cinder_salamander.sniff": {"subtitle": "subtitles.embercraft.cinder_salamander.sniff", "sounds": ["embercraft:entity/cinder_salamander/sniff"]},
+  "entity.ember_skiff.paddle": {"subtitle": "subtitles.embercraft.ember_skiff.paddle", "sounds": ["embercraft:entity/ember_skiff/paddle"]},
+  "entity.ember_skiff.boost": {"subtitle": "subtitles.embercraft.ember_skiff.boost", "sounds": ["embercraft:entity/ember_skiff/boost"]},
+  "entity.pyrosmith.work": {"subtitle": "subtitles.embercraft.pyrosmith.work", "sounds": ["embercraft:entity/pyrosmith/work"]}
 }

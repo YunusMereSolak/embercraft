@@ -7,19 +7,26 @@ import com.embercraft.block.ModBlocks;
 import com.embercraft.effect.ModEffects;
 import com.embercraft.effect.ModPotions;
 import com.embercraft.entity.ModEntities;
+import com.embercraft.event.AegisOfEmbersHandler;
 import com.embercraft.event.CinderHammerMiningHandler;
 import com.embercraft.event.EmberArmorHandler;
 import com.embercraft.event.EmberAutoSmeltHandler;
 import com.embercraft.event.EmberEnchantmentHandler;
 import com.embercraft.event.EmberGauntletTrailHandler;
 import com.embercraft.event.FlameCharmRescueHandler;
+import com.embercraft.event.HearthstoneChannelHandler;
 import com.embercraft.event.PhoenixEggSummonHandler;
 import com.embercraft.event.PhoenixHeartLightHandler;
+import com.embercraft.event.PhoenixMantleHandler;
+import com.embercraft.event.SalamanderShoulderHandler;
+import com.embercraft.event.SoulfireHandler;
+import com.embercraft.event.VolcanicFarmingHandler;
 import com.embercraft.item.ModArmorMaterials;
 import com.embercraft.item.ModItemGroups;
 import com.embercraft.item.ModItems;
 import com.embercraft.network.ModNetworking;
 import com.embercraft.registry.ModDataComponents;
+import com.embercraft.registry.ModVillagers;
 import com.embercraft.sound.ModSounds;
 import com.embercraft.world.ModWorldGeneration;
 import net.fabricmc.api.ModInitializer;
@@ -55,6 +62,7 @@ public class EmbercraftMod implements ModInitializer {
 		ModItemGroups.register();
 		ModCriteria.register();
 		ModNetworking.registerPayloads();
+		ModVillagers.register();
 
 		FuelRegistry.INSTANCE.add(ModItems.EMBER_CRYSTAL, EMBER_CRYSTAL_BURN_TIME);
 
@@ -82,9 +90,15 @@ public class EmbercraftMod implements ModInitializer {
 		EmberEnchantmentHandler.register();
 		PhoenixEggSummonHandler.register();
 		PhoenixHeartLightHandler.register();
+		PhoenixMantleHandler.register();
+		AegisOfEmbersHandler.register();
+		SoulfireHandler.register();
+		HearthstoneChannelHandler.register();
+		SalamanderShoulderHandler.register();
+		VolcanicFarmingHandler.register();
 		ModWorldGeneration.register();
 
-		LOGGER.info("Embercraft 2.1 initialized! Custom sounds, 16x16 art, Codex & Phoenix perch AI ready.");
+		LOGGER.info("Embercraft 3.0 initialized! 10 new features, custom synthesized OGG audio, 16x16 art & upgraded Phoenix AI ready.");
 	}
 
 	public static ResourceLocation id(String path) {

@@ -18,7 +18,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
@@ -130,7 +133,7 @@ public class PhoenixEntity extends Monster {
 			.add(Attributes.FLYING_SPEED, 0.55)
 			.add(Attributes.MOVEMENT_SPEED, 0.36)
 			.add(Attributes.KNOCKBACK_RESISTANCE, 0.95)
-			.add(Attributes.FOLLOW_RANGE, 48.0);
+			.add(Attributes.FOLLOW_RANGE, 256.0);
 	}
 
 	@Override
@@ -268,7 +271,7 @@ public class PhoenixEntity extends Monster {
 
 	@Override
 	public boolean isInvulnerableTo(DamageSource source) {
-		if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_LIGHTNING)) {
+		if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_LIGHTNING) || source.is(DamageTypes.CACTUS)) {
 			return true;
 		}
 		return super.isInvulnerableTo(source);
@@ -286,7 +289,7 @@ public class PhoenixEntity extends Monster {
 
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
-		if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_LIGHTNING)) {
+		if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_LIGHTNING) || source.is(DamageTypes.CACTUS)) {
 			return false;
 		}
 		if ((this.isEmerging() || this.isRebirthing()) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
@@ -474,7 +477,8 @@ public class PhoenixEntity extends Monster {
 		boolean hasRoof = false;
 		for (int dy = 1; dy <= 12; dy++) {
 			BlockPos check = eyePos.above(dy);
-			if (level.getBlockState(check).isSolidRender(level, check)) {
+			BlockState state = level.getBlockState(check);
+			if (state.isSolidRender(level, check) && !state.is(BlockTags.LEAVES)) {
 				hasRoof = true;
 				break;
 			}
@@ -483,96 +487,170 @@ public class PhoenixEntity extends Monster {
 		for (Direction dir : Direction.Plane.HORIZONTAL) {
 			BlockPos side = eyePos.relative(dir);
 			BlockPos side2 = eyePos.relative(dir, 2);
-			if (level.getBlockState(side).isSolidRender(level, side)
-				|| level.getBlockState(side2).isSolidRender(level, side2)) {
+			BlockState s1 = level.getBlockState(side);
+			BlockState s2 = level.getBlockState(side2);
+			if ((s1.isSolidRender(level, side) && !s1.is(BlockTags.LEAVES))
+				|| (s2.isSolidRender(level, side2) && !s2.is(BlockTags.LEAVES))) {
 				enclosedSides++;
 			}
 		}
 		return FireMechanics.isPlayerEnclosed(canSeeSky, hasRoof, skyLight, enclosedSides);
 	}
 
+	private List<Player> collectActivePlayers(ServerLevel level) {
+		java.util.LinkedHashMap<java.util.UUID, Player> map = new java.util.LinkedHashMap<>();
+		for (ServerPlayer sp : level.players()) {
+			if (sp.isAlive() && !sp.isCreative() && !sp.isSpectator()) {
+				map.put(sp.getUUID(), sp);
+			}
+		}
+		for (Player p : level.getEntitiesOfClass(
+			Player.class,
+			this.getBoundingBox().inflate(256.0),
+			pl -> pl.isAlive() && !pl.isCreative() && !pl.isSpectator()
+		)) {
+			map.putIfAbsent(p.getUUID(), p);
+		}
+		return new java.util.ArrayList<>(map.values());
+	}
+
 	@Nullable
 	private Player findExposedTarget(ServerLevel level) {
-		List<Player> players = level.getEntitiesOfClass(
-			Player.class,
-			this.getBoundingBox().inflate(48.0),
-			p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
-		);
-		return players.stream()
+		// Unrestricted range across the loaded dimension (never leashed to spawn point!)
+		// Supports both real ServerPlayers (level.players()) and mock GameTest Players.
+		LivingEntity current = this.getTarget();
+		if (current instanceof Player cp && cp.level() == level
+			&& cp.isAlive() && !cp.isCreative() && !cp.isSpectator()
+			&& !isPlayerEnclosed(level, cp)) {
+			return cp;
+		}
+		return collectActivePlayers(level).stream()
 			.filter(p -> !isPlayerEnclosed(level, p))
 			.min(Comparator.comparingDouble(this::distanceToSqr))
 			.orElse(null);
 	}
 
-	private Vec3 findUnreachablePerch(ServerLevel level, @Nullable Player nearestPlayer) {
-		BlockPos ref = nearestPlayer != null ? nearestPlayer.blockPosition() : this.blockPosition();
-		double refY = ref.getY();
-		List<Player> survivalPlayers = level.getEntitiesOfClass(
-			Player.class,
-			this.getBoundingBox().inflate(64.0),
-			p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+	/**
+	 * Finds a real solid natural perch (NEVER mid-air!):
+	 * Priority: 1. Nearest tree (logs/leaves) -> 2. Nearest cactus -> 3. Nearest ice spike/ice -> 4. Solid ground.
+	 * Solid ground fallback prefers distant (>= 20 blocks) or elevated (>= 6 blocks) spots when survival players are sheltered.
+	 */
+	@Nullable
+	private Vec3 findNaturalPerch(ServerLevel level) {
+		BlockPos origin = this.blockPosition();
+		int maxR = FireMechanics.PHOENIX_PERCH_SCAN_RADIUS;
+		List<Player> survivalPlayers = collectActivePlayers(level);
+		double nearestPlayerY = survivalPlayers.stream()
+			.min(Comparator.comparingDouble(this::distanceToSqr))
+			.map(Player::getY)
+			.orElse(this.getY());
+
+		Vec3 bestTree = null;
+		double bestTreeSq = Double.POSITIVE_INFINITY;
+		Vec3 bestCactus = null;
+		double bestCactusSq = Double.POSITIVE_INFINITY;
+		Vec3 bestIce = null;
+		double bestIceSq = Double.POSITIVE_INFINITY;
+		Vec3 bestDistantGround = null;
+		double bestDistantGroundSq = Double.POSITIVE_INFINITY;
+		Vec3 bestGround = null;
+		double bestGroundSq = Double.POSITIVE_INFINITY;
+
+		BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
+		// Step by 1 inside 16 blocks for exact tree/cactus/ice detection, step by 2 beyond for fast server tick
+		for (int dx = -maxR; dx <= maxR; ) {
+			int stepX = Math.abs(dx) <= 16 ? 1 : 2;
+			for (int dz = -maxR; dz <= maxR; ) {
+				int stepZ = Math.abs(dz) <= 16 ? 1 : 2;
+				int distSqXZ = dx * dx + dz * dz;
+				if (distSqXZ <= maxR * maxR) {
+					int tx = origin.getX() + dx;
+					int tz = origin.getZ() + dz;
+					mpos.set(tx, origin.getY(), tz);
+					if (level.isLoaded(mpos)) {
+						int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, tx, tz);
+						// Skip invisible Barrier blocks (map boundaries / test ceilings) so Phoenix perches on real natural surfaces
+						while (surfY > level.getMinBuildHeight() + 2 && level.getBlockState(mpos.set(tx, surfY - 1, tz)).is(Blocks.BARRIER)) {
+							surfY--;
+						}
+						while (surfY > level.getMinBuildHeight() + 2 && level.getBlockState(mpos.set(tx, surfY - 1, tz)).isAir()) {
+							surfY--;
+						}
+						if (surfY > level.getMinBuildHeight() + 1 && surfY < level.getMaxBuildHeight() - 3) {
+							mpos.set(tx, surfY - 1, tz);
+							BlockState top = level.getBlockState(mpos);
+							if (!top.isAir() && !top.is(Blocks.BARRIER) && top.getFluidState().isEmpty() && top.blocksMotion()) {
+								Vec3 cand = new Vec3(tx + 0.5, surfY, tz + 0.5);
+								double dSq = cand.distanceToSqr(this.position());
+
+								if (top.is(BlockTags.LOGS) || top.is(BlockTags.LEAVES)) {
+									if (dSq < bestTreeSq && canOccupyPerch(level, cand)) {
+										bestTreeSq = dSq;
+										bestTree = cand;
+									}
+								} else if (top.is(Blocks.CACTUS)) {
+									if (dSq < bestCactusSq && canOccupyPerch(level, cand)) {
+										bestCactusSq = dSq;
+										bestCactus = cand;
+									}
+								} else if (top.is(Blocks.PACKED_ICE) || top.is(Blocks.BLUE_ICE) || top.is(Blocks.ICE)) {
+									BlockState below = level.getBlockState(mpos.below());
+									double weighted = (below.is(Blocks.PACKED_ICE) || below.is(Blocks.BLUE_ICE) || below.is(Blocks.ICE))
+										? dSq * 0.5 : dSq;
+									if (weighted < bestIceSq && canOccupyPerch(level, cand)) {
+										bestIceSq = weighted;
+										bestIce = cand;
+									}
+								} else if (isSafeSolidPerch(level, mpos)) {
+									boolean farFromAll = survivalPlayers.isEmpty() || survivalPlayers.stream().allMatch(p -> {
+										double px = p.getX() - cand.x;
+										double pz = p.getZ() - cand.z;
+										return (px * px + pz * pz) >= (FireMechanics.PHOENIX_SAFE_PERCH_MIN_DIST * FireMechanics.PHOENIX_SAFE_PERCH_MIN_DIST);
+									});
+									boolean elevated = cand.y >= nearestPlayerY + 6.0;
+									if ((farFromAll || elevated) && dSq < bestDistantGroundSq) {
+										bestDistantGroundSq = dSq;
+										bestDistantGround = cand;
+									}
+									if (dSq < bestGroundSq) {
+										bestGroundSq = dSq;
+										bestGround = cand;
+									}
+								}
+							}
+						}
+					}
+				}
+				dz += stepZ;
+			}
+			dx += stepX;
+		}
+
+		Vec3 chosenGround = bestDistantGround != null ? bestDistantGround : bestGround;
+		// Strict priority: Tree -> Cactus -> Ice Spikes -> Solid Ground (NEVER mid-air)
+		FireMechanics.PhoenixPerchKind kind = FireMechanics.choosePhoenixPerchKind(
+			bestTree != null, bestCactus != null, bestIce != null, chosenGround != null
 		);
+		if (kind == null) {
+			return null;
+		}
+		return switch (kind) {
+			case TREE -> bestTree;
+			case CACTUS -> bestCactus;
+			case ICE_SPIKE -> bestIce;
+			case SOLID_GROUND -> chosenGround;
+		};
+	}
 
-		// Pass 1: highest elevated solid non-fluid perch (>= 6 blocks above ref and >= 16 blocks from all survival players)
-		Vec3 bestElevated = null;
-		double bestY = Double.NEGATIVE_INFINITY;
-		for (int radius : new int[]{18, 24, 30}) {
-			for (int attempt = 0; attempt < 24; attempt++) {
-				double angle = (Math.PI * 2.0 * attempt) / 24.0;
-				int tx = ref.getX() + (int) Math.round(Math.cos(angle) * radius);
-				int tz = ref.getZ() + (int) Math.round(Math.sin(angle) * radius);
-				if (!level.isLoaded(new BlockPos(tx, ref.getY(), tz))) {
-					continue;
-				}
-				int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
-				BlockPos floorPos = new BlockPos(tx, surfY - 1, tz);
-				if (surfY < refY + 6.0 || !isSafeSolidPerch(level, floorPos)) {
-					continue;
-				}
-				Vec3 candidate = new Vec3(tx + 0.5, surfY, tz + 0.5);
-				if (isFarFromPlayers(candidate, survivalPlayers, 16.0) && surfY > bestY) {
-					bestY = surfY;
-					bestElevated = candidate;
-				}
-			}
-		}
-		if (bestElevated != null) {
-			return bestElevated;
-		}
+	private boolean canOccupyPerch(ServerLevel level, Vec3 pos) {
+		AABB box = this.getDimensions(Pose.STANDING).makeBoundingBox(pos);
+		return level.noCollision(this, box) && !level.containsAnyLiquid(box);
+	}
 
-		// Pass 2: flat-terrain solid ground landing safely far (>= 22 blocks) from ALL survival players
-		for (int radius : new int[]{26, 30, 34}) {
-			for (int attempt = 0; attempt < 24; attempt++) {
-				double angle = (Math.PI * 2.0 * attempt) / 24.0;
-				int tx = ref.getX() + (int) Math.round(Math.cos(angle) * radius);
-				int tz = ref.getZ() + (int) Math.round(Math.sin(angle) * radius);
-				if (!level.isLoaded(new BlockPos(tx, ref.getY(), tz))) {
-					continue;
-				}
-				int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
-				BlockPos floorPos = new BlockPos(tx, surfY - 1, tz);
-				if (!isSafeSolidPerch(level, floorPos)) {
-					continue;
-				}
-				Vec3 candidate = new Vec3(tx + 0.5, surfY, tz + 0.5);
-				if (isFarFromPlayers(candidate, survivalPlayers, 22.0)) {
-					return candidate;
-				}
-			}
-		}
-
-		// Pass 3: ocean/void fallback sky-roost safely elevated above reach and free of blocks
-		double angle = this.orbitAngle + 0.5;
-		double rx = ref.getX() + Math.cos(angle) * 24.0;
-		double rz = ref.getZ() + Math.sin(angle) * 24.0;
-		double ry = Math.min(level.getMaxBuildHeight() - 4, Math.max(this.getY(), refY + 16.0));
-		for (int dy = 0; dy <= 16 && ry + dy < level.getMaxBuildHeight() - 2; dy++) {
-			Vec3 candidate = new Vec3(rx, ry + dy, rz);
-			if (canSafelyOccupy(level, candidate)) {
-				return candidate;
-			}
-		}
-		return findClearSkyPosAbove(level, this.position(), 2.0);
+	private boolean hasValidPerchSupport(ServerLevel level, Vec3 pos) {
+		BlockPos below = BlockPos.containing(pos.x, pos.y - 0.15, pos.z);
+		BlockState state = level.getBlockState(below);
+		return !state.isAir() && !state.is(Blocks.BARRIER) && state.getFluidState().isEmpty() && state.blocksMotion();
 	}
 
 	private boolean canSafelyOccupy(ServerLevel level, Vec3 pos) {
@@ -600,16 +678,6 @@ public class PhoenixEntity extends Monster {
 		return true;
 	}
 
-	private Vec3 findClearSkyPosAbove(ServerLevel level, Vec3 origin, double startOffsetY) {
-		for (double dy = startOffsetY; dy <= 24.0 && origin.y + dy < level.getMaxBuildHeight() - 2; dy += 1.0) {
-			Vec3 candidate = new Vec3(origin.x, origin.y + dy, origin.z);
-			if (canSafelyOccupy(level, candidate)) {
-				return candidate;
-			}
-		}
-		return origin;
-	}
-
 	private boolean isSafeSolidPerch(ServerLevel level, BlockPos floorPos) {
 		BlockState floor = level.getBlockState(floorPos);
 		if (!floor.blocksMotion() || !floor.getFluidState().isEmpty()) {
@@ -628,18 +696,6 @@ public class PhoenixEntity extends Monster {
 			}
 		}
 		return canSafelyOccupy(level, new Vec3(floorPos.getX() + 0.5, floorPos.getY() + 1.0, floorPos.getZ() + 0.5));
-	}
-
-	private static boolean isFarFromPlayers(Vec3 candidate, List<Player> players, double minHorizontalDist) {
-		double minSq = minHorizontalDist * minHorizontalDist;
-		for (Player player : players) {
-			double dx = player.getX() - candidate.x;
-			double dz = player.getZ() - candidate.z;
-			if (dx * dx + dz * dz < minSq) {
-				return false;
-			}
-		}
-		return true;
 	}
 
 	@Nullable
@@ -782,16 +838,14 @@ public class PhoenixEntity extends Monster {
 
 		Player exposedTarget = findExposedTarget(serverLevel);
 
-		// No exposed players (enclosed indoors/underground or nobody within 48 blocks) -> perch safely!
+		// No exposed players (all enclosed indoors/underground or absent) -> perch on Tree -> Cactus -> Ice Spikes -> Ground!
 		if (exposedTarget == null) {
 			this.restTarget = null;
 			this.restSeekTicks = 0;
 			this.restTicksRemaining = 0;
-			Player nearestAny = serverLevel.getEntitiesOfClass(
-				Player.class,
-				this.getBoundingBox().inflate(64.0),
-				p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
-			).stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
+			Player nearestAny = collectActivePlayers(serverLevel).stream()
+				.min(Comparator.comparingDouble(this::distanceToSqr))
+				.orElse(null);
 			tickPerchBehavior(serverLevel, nearestAny);
 			preventBlockEmbedding(serverLevel);
 			return;
@@ -1044,17 +1098,27 @@ public class PhoenixEntity extends Monster {
 		this.entityData.set(BANK_ANGLE, 0.0F);
 
 		if (this.perchTarget == null) {
-			this.perchTarget = findUnreachablePerch(level, nearestAny);
+			this.perchTarget = findNaturalPerch(level);
 			this.perchSeekTicks = 0;
 			this.entityData.set(ATTACK_STATE, ATTACK_SEEKING_PERCH);
+			if (this.perchTarget == null) {
+				// No solid perch in range yet (e.g. over open ocean): keep gliding forward in a wide sweep until land appears
+				this.orbitAngle += 0.05;
+				Vec3 sweep = new Vec3(Math.cos(this.orbitAngle) * 0.35, 0.0, Math.sin(this.orbitAngle) * 0.35);
+				Vec3 safeVel = steerClearOfBlocks(level, sweep, 2.0);
+				this.setDeltaMovement(this.getDeltaMovement().lerp(safeVel, 0.2));
+				faceDirection(safeVel);
+				return;
+			}
 		}
 
 		if (this.isSafePerched()) {
-			if (this.tickCount % 10 == 0 && !canSafelyOccupy(level, this.position())) {
+			// Verify perch support block still exists — NEVER hover in mid-air if tree/cactus/ice breaks!
+			if (this.tickCount % 5 == 0 && (!canSafelyOccupy(level, this.position()) || !hasValidPerchSupport(level, this.position()))) {
 				this.takeOffFromPerch();
 				return;
 			}
-			// If even an enclosed Survival player gets close to our perch, relocate away so we can't be cheesed!
+			// If an enclosed Survival player gets too close (within 12 blocks), relocate to another real perch
 			List<Player> closePlayers = level.getEntitiesOfClass(
 				Player.class,
 				this.getBoundingBox().inflate(12.0),
@@ -1085,21 +1149,19 @@ public class PhoenixEntity extends Monster {
 		}
 
 		this.perchSeekTicks++;
-		if (this.perchSeekTicks > 120) {
-			Vec3 sky = findClearSkyPosAbove(level, this.position(), 6.0);
-			if (canSafelyOccupy(level, sky) && hasClearLineOfFlight(level, this.position(), sky)) {
-				this.perchTarget = sky;
-			} else {
-				this.perchTarget = findUnreachablePerch(level, nearestAny);
-			}
+		if (this.perchSeekTicks > 140 || !hasValidPerchSupport(level, this.perchTarget)) {
+			this.perchTarget = findNaturalPerch(level);
 			this.perchSeekTicks = 0;
+			if (this.perchTarget == null) {
+				return;
+			}
 		}
 
-		// Glide smoothly toward the unreachable perch without clipping through walls
+		// Glide smoothly toward the natural solid perch without clipping through walls
 		Vec3 toPerch = this.perchTarget.subtract(this.position());
-		if (toPerch.lengthSqr() <= 1.21
+		if (toPerch.lengthSqr() <= 1.44
 			&& canSafelyOccupy(level, this.perchTarget)
-			&& hasClearLineOfFlight(level, this.position(), this.perchTarget)) {
+			&& hasValidPerchSupport(level, this.perchTarget)) {
 			this.setPos(this.perchTarget.x, this.perchTarget.y, this.perchTarget.z);
 			this.setDeltaMovement(Vec3.ZERO);
 			this.perchSeekTicks = 0;

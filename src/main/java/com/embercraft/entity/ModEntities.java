@@ -73,6 +73,26 @@ public final class ModEntities {
 			.build("ember_pool")
 	);
 
+	public static final EntityType<CinderSalamanderEntity> CINDER_SALAMANDER = Registry.register(
+		BuiltInRegistries.ENTITY_TYPE,
+		EmbercraftMod.id("cinder_salamander"),
+		EntityType.Builder.of(CinderSalamanderEntity::new, MobCategory.CREATURE)
+			.sized(0.65F, 0.45F)
+			.fireImmune()
+			.clientTrackingRange(8)
+			.build("cinder_salamander")
+	);
+
+	public static final EntityType<EmberSkiffEntity> EMBER_SKIFF = Registry.register(
+		BuiltInRegistries.ENTITY_TYPE,
+		EmbercraftMod.id("ember_skiff"),
+		EntityType.Builder.of(EmberSkiffEntity::new, MobCategory.MISC)
+			.sized(1.375F, 0.5625F)
+			.fireImmune()
+			.clientTrackingRange(10)
+			.build("ember_skiff")
+	);
+
 	private ModEntities() {
 	}
 
@@ -80,11 +100,25 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(CINDER_SENTINEL, CinderSentinelEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(EMBER_SOVEREIGN, EmberSovereignEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(PHOENIX, PhoenixEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(CINDER_SALAMANDER, CinderSalamanderEntity.createAttributes());
 		SpawnPlacements.register(
 			CINDER_SENTINEL,
 			SpawnPlacementTypes.ON_GROUND,
 			Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
 			Monster::checkAnyLightMonsterSpawnRules
+		);
+		SpawnPlacements.register(
+			CINDER_SALAMANDER,
+			SpawnPlacementTypes.ON_GROUND,
+			Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+			(type, level, spawnType, pos, random) -> {
+				var below = level.getBlockState(pos.below());
+				return below.is(net.minecraft.world.level.block.Blocks.NETHERRACK)
+					|| below.is(net.minecraft.world.level.block.Blocks.BASALT)
+					|| below.is(net.minecraft.world.level.block.Blocks.BLACKSTONE)
+					|| below.is(net.minecraft.world.level.block.Blocks.DEEPSLATE)
+					|| below.is(net.minecraft.world.level.block.Blocks.STONE);
+			}
 		);
 		EmbercraftMod.LOGGER.debug("Registering Embercraft entities");
 	}

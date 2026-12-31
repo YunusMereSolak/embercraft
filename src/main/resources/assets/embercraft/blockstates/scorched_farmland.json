@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "heat=0": {
+      "model": "embercraft:block/scorched_farmland"
+    },
+    "heat=1": {
+      "model": "embercraft:block/scorched_farmland"
+    },
+    "heat=2": {
+      "model": "embercraft:block/scorched_farmland"
+    },
+    "heat=3": {
+      "model": "embercraft:block/scorched_farmland"
+    },
+    "heat=4": {
+      "model": "embercraft:block/scorched_farmland_heated"
+    },
+    "heat=5": {
+      "model": "embercraft:block/scorched_farmland_heated"
+    },
+    "heat=6": {
+      "model": "embercraft:block/scorched_farmland_heated"
+    },
+    "heat=7": {
+      "model": "embercraft:block/scorched_farmland_heated"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:netherrack"
+    },
+    {
+      "item": "embercraft:ember_crystal"
+    }
+  ],
+  "result": {
+    "id": "embercraft:scorched_farmland",
+    "count": 2
+  }
+}

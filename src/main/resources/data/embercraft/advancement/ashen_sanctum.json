@@ -1,0 +1,31 @@
+{
+  "parent": "embercraft:root",
+  "display": {
+    "icon": {
+      "id": "embercraft:chiseled_sanctum_bricks"
+    },
+    "title": {
+      "translate": "advancement.embercraft.ashen_sanctum.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.ashen_sanctum.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "req": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "ashen_sanctum"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "req"
+    ]
+  ]
+}

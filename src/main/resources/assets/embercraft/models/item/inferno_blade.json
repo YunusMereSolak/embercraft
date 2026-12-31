@@ -2,5 +2,13 @@
   "parent": "minecraft:item/handheld",
   "textures": {
     "layer0": "embercraft:item/inferno_blade"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "embercraft:soulfire": 1.0
+      },
+      "model": "embercraft:item/inferno_blade_soul"
+    }
+  ]
 }

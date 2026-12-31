@@ -1,0 +1,7 @@
+{
+  "asset_id": "embercraft:ember",
+  "description": {
+    "translate": "trim_pattern.embercraft.ember"
+  },
+  "template_item": "embercraft:ember_armor_trim_smithing_template"
+}

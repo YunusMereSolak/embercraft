@@ -1,0 +1,37 @@
+{
+  "parent": "embercraft:slay_phoenix",
+  "display": {
+    "icon": {
+      "id": "embercraft:phoenix_mantle"
+    },
+    "title": {
+      "translate": "advancement.embercraft.phoenix_mantle.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.phoenix_mantle.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "req": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "embercraft:phoenix_mantle"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "req"
+    ]
+  ]
+}

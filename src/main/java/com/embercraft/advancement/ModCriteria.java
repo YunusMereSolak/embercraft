@@ -19,6 +19,10 @@ public final class ModCriteria {
 	public static final String EVENT_PHOENIX_REBIRTH = "phoenix_rebirth";
 	public static final String EVENT_SLAY_SOVEREIGN = "slay_sovereign";
 	public static final String EVENT_SLAY_PHOENIX = "slay_phoenix";
+	public static final String EVENT_ASHEN_SANCTUM = "ashen_sanctum";
+	public static final String EVENT_PARRY_AEGIS = "parry_aegis";
+	public static final String EVENT_SOULFIRE_INFUSE = "soulfire_infuse";
+	public static final String EVENT_HEARTHSTONE_TP = "hearthstone_tp";
 
 	public static final EmberEventTrigger EMBER_EVENT = Registry.register(
 		BuiltInRegistries.TRIGGER_TYPES,

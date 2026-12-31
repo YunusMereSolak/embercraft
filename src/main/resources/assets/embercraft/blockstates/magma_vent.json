@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "active=false": {
+      "model": "embercraft:block/magma_vent"
+    },
+    "active=true": {
+      "model": "embercraft:block/magma_vent"
+    }
+  }
+}

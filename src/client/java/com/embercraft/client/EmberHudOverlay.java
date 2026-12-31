@@ -1,5 +1,6 @@
 package com.embercraft.client;
 
+import com.embercraft.item.AegisOfEmbersItem;
 import com.embercraft.item.EmberGauntletItem;
 import com.embercraft.item.ModItems;
 import com.embercraft.mechanics.FireMechanics;
@@ -31,7 +32,33 @@ public final class EmberHudOverlay {
 
 		renderPhoenixFlash(graphics, width, height, partialTick);
 		renderCharmRescueAnimation(graphics, width, height, partialTick);
+		renderAegisParryFlash(graphics, width, height, partialTick);
+		renderHearthstoneChannelBar(graphics, width, height);
 		renderCrosshairCooldownAndCharge(graphics, mc, player, width, height, partialTick);
+	}
+
+	private static void renderAegisParryFlash(GuiGraphics graphics, int width, int height, float partialTick) {
+		if (ClientAnimationState.aegisParryTicks <= 0) {
+			return;
+		}
+		float p = Mth.clamp((ClientAnimationState.aegisParryTicks - partialTick) / 18.0F, 0.0F, 1.0F);
+		int alpha = (int) (p * 75.0F);
+		if (alpha > 0) {
+			graphics.fill(0, 0, width, height, (alpha << 24) | 0xFFBB33);
+		}
+	}
+
+	private static void renderHearthstoneChannelBar(GuiGraphics graphics, int width, int height) {
+		if (ClientAnimationState.hearthstoneTicks <= 0 || ClientAnimationState.hearthstoneMaxTicks <= 0) {
+			return;
+		}
+		int barW = 72;
+		int cx = width / 2;
+		int cy = height / 2 + 24;
+		float frac = Mth.clamp(ClientAnimationState.hearthstoneTicks / (float) ClientAnimationState.hearthstoneMaxTicks, 0.0F, 1.0F);
+		int filled = Math.round(barW * frac);
+		graphics.fill(cx - barW / 2 - 1, cy - 1, cx + barW / 2 + 1, cy + 5, 0xCC1A0B05);
+		graphics.fill(cx - barW / 2, cy, cx - barW / 2 + filled, cy + 4, 0xFFFF9922);
 	}
 
 	private static void renderPhoenixFlash(GuiGraphics graphics, int width, int height, float partialTick) {
@@ -110,6 +137,17 @@ public final class EmberHudOverlay {
 			return;
 		}
 
+		// Aegis of Embers heat pips (main hand or offhand)
+		if (item == ModItems.AEGIS_OF_EMBERS) {
+			int heat = AegisOfEmbersItem.getHeat(active);
+			for (int i = 0; i < AegisOfEmbersItem.MAX_HEAT; i++) {
+				int px = cx - 15 + i * 11;
+				graphics.fill(px - 1, cy - 1, px + 9, cy + 5, 0xAA1A0B05);
+				graphics.fill(px, cy, px + 8, cy + 4, i < heat ? 0xFFFFAA22 : 0xFF442211);
+			}
+			return;
+		}
+
 		// Ability cooldown indicator for fiery active weapons
 		if (item == ModItems.INFERNO_BLADE || item == ModItems.EMBER_STAFF || item == ModItems.CINDER_HAMMER) {
 			float cd = player.getCooldowns().getCooldownPercent(item, partialTick);
@@ -125,6 +163,7 @@ public final class EmberHudOverlay {
 	private static boolean isEmberHudItem(ItemStack stack) {
 		Item item = stack.getItem();
 		return item == ModItems.EMBER_GAUNTLET
+			|| item == ModItems.AEGIS_OF_EMBERS
 			|| item == ModItems.INFERNO_BLADE
 			|| item == ModItems.EMBER_STAFF
 			|| item == ModItems.CINDER_HAMMER;

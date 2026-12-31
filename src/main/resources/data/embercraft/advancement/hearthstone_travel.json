@@ -1,0 +1,31 @@
+{
+  "parent": "embercraft:slay_sovereign",
+  "display": {
+    "icon": {
+      "id": "embercraft:hearthstone_anchor"
+    },
+    "title": {
+      "translate": "advancement.embercraft.hearthstone_travel.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.hearthstone_travel.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "req": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "hearthstone_tp"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "req"
+    ]
+  ]
+}

@@ -17,6 +17,39 @@ public final class ModNetworking {
 	public static void registerPayloads() {
 		PayloadTypeRegistry.playS2C().register(CharmRescuePayload.TYPE, CharmRescuePayload.STREAM_CODEC);
 		PayloadTypeRegistry.playS2C().register(PhoenixRebirthPayload.TYPE, PhoenixRebirthPayload.STREAM_CODEC);
+		PayloadTypeRegistry.playS2C().register(AegisParryPayload.TYPE, AegisParryPayload.STREAM_CODEC);
+		PayloadTypeRegistry.playS2C().register(HearthstoneChannelPayload.TYPE, HearthstoneChannelPayload.STREAM_CODEC);
+		PayloadTypeRegistry.playS2C().register(SalamanderShoulderPayload.TYPE, SalamanderShoulderPayload.STREAM_CODEC);
+		PayloadTypeRegistry.playC2S().register(SkiffBoostPayload.TYPE, SkiffBoostPayload.STREAM_CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(SkiffBoostPayload.TYPE, (payload, context) ->
+			context.server().execute(() -> {
+				if (context.player().getVehicle() instanceof com.embercraft.entity.EmberSkiffEntity skiff
+					&& skiff.getFirstPassenger() == context.player()) {
+					skiff.triggerBoost();
+				}
+			})
+		);
+	}
+
+	public static void sendAegisParry(ServerPlayer player, int heat) {
+		if (ServerPlayNetworking.canSend(player, AegisParryPayload.TYPE)) {
+			ServerPlayNetworking.send(player, new AegisParryPayload(heat));
+		}
+	}
+
+	public static void sendHearthstoneChannel(ServerPlayer player, int ticks, int maxTicks) {
+		if (ServerPlayNetworking.canSend(player, HearthstoneChannelPayload.TYPE)) {
+			ServerPlayNetworking.send(player, new HearthstoneChannelPayload(ticks, maxTicks));
+		}
+	}
+
+	public static void sendSalamanderShoulder(ServerLevel level, int playerId, boolean perched) {
+		SalamanderShoulderPayload payload = new SalamanderShoulderPayload(playerId, perched);
+		for (ServerPlayer player : level.players()) {
+			if (ServerPlayNetworking.canSend(player, SalamanderShoulderPayload.TYPE)) {
+				ServerPlayNetworking.send(player, payload);
+			}
+		}
 	}
 
 	public static void sendCharmRescue(ServerPlayer player, boolean eternal) {
@@ -69,6 +102,66 @@ public final class ModNetworking {
 				PhoenixRebirthPayload::stage,
 				PhoenixRebirthPayload::new
 			);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	public record AegisParryPayload(int heat) implements CustomPacketPayload {
+		public static final CustomPacketPayload.Type<AegisParryPayload> TYPE =
+			new CustomPacketPayload.Type<>(EmbercraftMod.id("aegis_parry"));
+
+		public static final StreamCodec<RegistryFriendlyByteBuf, AegisParryPayload> STREAM_CODEC =
+			StreamCodec.composite(ByteBufCodecs.VAR_INT, AegisParryPayload::heat, AegisParryPayload::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	public record HearthstoneChannelPayload(int ticks, int maxTicks) implements CustomPacketPayload {
+		public static final CustomPacketPayload.Type<HearthstoneChannelPayload> TYPE =
+			new CustomPacketPayload.Type<>(EmbercraftMod.id("hearthstone_channel"));
+
+		public static final StreamCodec<RegistryFriendlyByteBuf, HearthstoneChannelPayload> STREAM_CODEC =
+			StreamCodec.composite(
+				ByteBufCodecs.VAR_INT, HearthstoneChannelPayload::ticks,
+				ByteBufCodecs.VAR_INT, HearthstoneChannelPayload::maxTicks,
+				HearthstoneChannelPayload::new
+			);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	public record SalamanderShoulderPayload(int playerId, boolean perched) implements CustomPacketPayload {
+		public static final CustomPacketPayload.Type<SalamanderShoulderPayload> TYPE =
+			new CustomPacketPayload.Type<>(EmbercraftMod.id("salamander_shoulder"));
+
+		public static final StreamCodec<RegistryFriendlyByteBuf, SalamanderShoulderPayload> STREAM_CODEC =
+			StreamCodec.composite(
+				ByteBufCodecs.VAR_INT, SalamanderShoulderPayload::playerId,
+				ByteBufCodecs.BOOL, SalamanderShoulderPayload::perched,
+				SalamanderShoulderPayload::new
+			);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	public record SkiffBoostPayload() implements CustomPacketPayload {
+		public static final CustomPacketPayload.Type<SkiffBoostPayload> TYPE =
+			new CustomPacketPayload.Type<>(EmbercraftMod.id("skiff_boost"));
+
+		public static final StreamCodec<RegistryFriendlyByteBuf, SkiffBoostPayload> STREAM_CODEC =
+			StreamCodec.unit(new SkiffBoostPayload());
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {

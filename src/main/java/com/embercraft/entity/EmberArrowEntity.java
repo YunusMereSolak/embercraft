@@ -63,10 +63,15 @@ public class EmberArrowEntity extends AbstractArrow {
 				&& (phoenix.isEmerging() || phoenix.isRebirthing() || phoenix.isSafePerched()));
 		boolean canHitTarget = !(result.getEntity() instanceof LivingEntity living)
 			|| CombatSafety.canHarmTarget(attacker, living);
+		boolean soulfire = this.getWeaponItem() != null && com.embercraft.event.SoulfireHandler.isSoulfireInfused(this.getWeaponItem());
 		super.onHitEntity(result);
 		if (!isEnderman && !blocked && !invulnerable && canHitTarget
 			&& !this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
-			result.getEntity().igniteForSeconds(FireMechanics.EMBER_ARROW_IGNITE_SECONDS);
+			if (soulfire && result.getEntity() instanceof LivingEntity targetLiving) {
+				com.embercraft.event.SoulfireHandler.applySoulBurn(serverLevel, targetLiving, attacker);
+			} else {
+				result.getEntity().igniteForSeconds(FireMechanics.EMBER_ARROW_IGNITE_SECONDS);
+			}
 			if (this.isCritArrow()) {
 				triggerSparkBurst(serverLevel, result.getLocation(), FireMechanics.EMBER_ARROW_BURST_RADIUS, 2.5F);
 			}
@@ -92,6 +97,7 @@ public class EmberArrowEntity extends AbstractArrow {
 						serverLevel.setBlock(hitPos, state.setValue(EmberBrazierBlock.LIT, true), Block.UPDATE_ALL);
 						serverLevel.playSound(null, hitPos, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, 1.1F);
 						serverLevel.sendParticles(ParticleTypes.FLAME, hitPos.getX() + 0.5, hitPos.getY() + 1.1, hitPos.getZ() + 0.5, 14, 0.3, 0.2, 0.3, 0.05);
+						EmberBrazierBlock.tryUnlockAshenSanctum(serverLevel, hitPos, this.getOwner() instanceof ServerPlayer sp ? sp : null);
 					}
 				} else {
 					triggerSparkBurst(serverLevel, Vec3.atCenterOf(hitPos).add(0.0, 0.6, 0.0), FireMechanics.EMBER_ARROW_BRAZIER_SPARK_RADIUS, 4.0F);

@@ -12,6 +12,12 @@ public final class ClientAnimationState {
 	public static int phoenixFlashMaxTicks = 30;
 	public static int phoenixFlashStage;
 
+	public static int aegisParryTicks;
+	public static int aegisParryHeat;
+	public static int hearthstoneTicks;
+	public static int hearthstoneMaxTicks = 60;
+	public static final java.util.Set<Integer> SALAMANDER_SHOULDER_PLAYERS = new java.util.HashSet<>();
+
 	private ClientAnimationState() {
 	}
 
@@ -68,6 +74,9 @@ public final class ClientAnimationState {
 		if (phoenixFlashTicks > 0) {
 			phoenixFlashTicks--;
 		}
+		if (aegisParryTicks > 0) {
+			aegisParryTicks--;
+		}
 	}
 
 	public static void reset() {
@@ -75,5 +84,9 @@ public final class ClientAnimationState {
 		charmRescueEternal = false;
 		phoenixFlashTicks = 0;
 		phoenixFlashStage = 0;
+		aegisParryTicks = 0;
+		aegisParryHeat = 0;
+		hearthstoneTicks = 0;
+		SALAMANDER_SHOULDER_PLAYERS.clear();
 	}
 }

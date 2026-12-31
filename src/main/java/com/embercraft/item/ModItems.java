@@ -236,6 +236,103 @@ public final class ModItems {
 		new SpawnEggItem(ModEntities.PHOENIX, 0xCC2200, 0xFFEE55, new Item.Properties())
 	);
 
+	// Feature #1: Ember Armor Trim Template
+	public static final Item EMBER_ARMOR_TRIM_SMITHING_TEMPLATE = register(
+		"ember_armor_trim_smithing_template",
+		net.minecraft.world.item.SmithingTemplateItem.createArmorTrimTemplate(EmbercraftMod.id("ember"))
+	);
+
+	// Feature #2: Phoenix Feather & Phoenix Mantle
+	public static final Item PHOENIX_FEATHER = register(
+		"phoenix_feather",
+		new TooltipItem(
+			new Item.Properties().fireResistant().rarity(Rarity.RARE),
+			"tooltip.embercraft.phoenix_feather",
+			ChatFormatting.GOLD
+		)
+	);
+
+	public static final Item PHOENIX_MANTLE = register(
+		"phoenix_mantle",
+		new PhoenixMantleItem(
+			new Item.Properties().fireResistant().durability(648).rarity(Rarity.EPIC)
+		)
+	);
+
+	// Feature #3: Cinder Salamander Spawn Egg
+	public static final Item CINDER_SALAMANDER_SPAWN_EGG = register(
+		"cinder_salamander_spawn_egg",
+		new SpawnEggItem(ModEntities.CINDER_SALAMANDER, 0x3C221E, 0xFF7722, new Item.Properties())
+	);
+
+	// Feature #4: Aegis of Embers
+	public static final Item AEGIS_OF_EMBERS = register(
+		"aegis_of_embers",
+		new AegisOfEmbersItem(
+			new Item.Properties()
+				.fireResistant()
+				.durability(512)
+				.rarity(Rarity.RARE)
+				.component(ModDataComponents.AEGIS_HEAT, 0)
+		)
+	);
+
+	// Feature #6: Soul Ember
+	public static final Item SOUL_EMBER = register(
+		"soul_ember",
+		new TooltipItem(
+			new Item.Properties().fireResistant().rarity(Rarity.RARE),
+			"tooltip.embercraft.soul_ember",
+			ChatFormatting.AQUA
+		)
+	);
+
+	// Feature #7: Ashberry & Blazebloom Pollen
+	public static final FoodProperties ASHBERRY_FOOD = new FoodProperties.Builder()
+		.nutrition(3)
+		.saturationModifier(0.4F)
+		.fast()
+		.effect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100, 0), 1.0F)
+		.build();
+
+	public static final Item ASHBERRY = register(
+		"ashberry",
+		new net.minecraft.world.item.ItemNameBlockItem(
+			com.embercraft.block.ModBlocks.ASHBERRY_BUSH,
+			new Item.Properties().fireResistant().food(ASHBERRY_FOOD)
+		)
+	);
+
+	public static final Item BLAZEBLOOM_POLLEN = register(
+		"blazebloom_pollen",
+		new TooltipItem(
+			new Item.Properties().fireResistant(),
+			"tooltip.embercraft.blazebloom_pollen",
+			ChatFormatting.YELLOW
+		)
+	);
+
+	// Feature #8: Ember Seal
+	public static final Item EMBER_SEAL = register(
+		"ember_seal",
+		new TooltipItem(
+			new Item.Properties().fireResistant().stacksTo(16).rarity(Rarity.UNCOMMON),
+			"tooltip.embercraft.ember_seal",
+			ChatFormatting.GOLD
+		)
+	);
+
+	// Feature #10: Ember Skiff & Chest Ember Skiff
+	public static final Item EMBER_SKIFF = register(
+		"ember_skiff",
+		new EmberSkiffItem(false, new Item.Properties().fireResistant().stacksTo(1))
+	);
+
+	public static final Item CHEST_EMBER_SKIFF = register(
+		"chest_ember_skiff",
+		new EmberSkiffItem(true, new Item.Properties().fireResistant().stacksTo(1))
+	);
+
 	private ModItems() {
 	}
 

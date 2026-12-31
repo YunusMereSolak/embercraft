@@ -1,0 +1,33 @@
+{
+  "parent": "embercraft:root",
+  "display": {
+    "icon": {
+      "id": "embercraft:cinder_salamander_spawn_egg"
+    },
+    "title": {
+      "translate": "advancement.embercraft.tame_salamander.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.tame_salamander.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "req": {
+      "trigger": "minecraft:tame_animal",
+      "conditions": {
+        "entity": {
+          "type": "embercraft:cinder_salamander"
+        }
+      }
+    }
+  },
+  "requirements": [
+    [
+      "req"
+    ]
+  ]
+}

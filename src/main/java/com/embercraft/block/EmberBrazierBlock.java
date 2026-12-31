@@ -104,6 +104,9 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 				if (!level.isClientSide) {
 					level.setBlock(pos, state.setValue(LIT, true), Block.UPDATE_ALL);
 					level.playSound(null, pos, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
+					if (level instanceof ServerLevel sl) {
+						tryUnlockAshenSanctum(sl, pos, player instanceof ServerPlayer sp ? sp : null);
+					}
 					if (stack.is(Items.FLINT_AND_STEEL)) {
 						stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
 					} else if (!player.getAbilities().instabuild) {
@@ -118,9 +121,21 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 		// Lit brazier catalyst interactions
 		if (stack.is(ModItems.EMBER_CRYSTAL)) {
 			if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
-				triggerSolarFlare(serverLevel, pos);
-				if (player instanceof ServerPlayer serverPlayer) {
-					ModCriteria.trigger(serverPlayer, ModCriteria.EVENT_SOLAR_FLARE);
+				BlockState below = serverLevel.getBlockState(pos.below());
+				if (below.is(net.minecraft.world.level.block.Blocks.SOUL_SAND)
+					|| below.is(net.minecraft.world.level.block.Blocks.SOUL_SOIL)) {
+					// Soulfire ritual -> drop a Soul Ember!
+					popResource(serverLevel, pos.above(), new ItemStack(ModItems.SOUL_EMBER, 1));
+					serverLevel.playSound(null, pos, ModSounds.SOULFIRE_INFUSE, SoundSource.BLOCKS, 1.1F, 1.0F);
+					serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, 22, 0.35, 0.4, 0.35, 0.06);
+					if (player instanceof ServerPlayer serverPlayer) {
+						ModCriteria.trigger(serverPlayer, ModCriteria.EVENT_SOULFIRE_INFUSE);
+					}
+				} else {
+					triggerSolarFlare(serverLevel, pos);
+					if (player instanceof ServerPlayer serverPlayer) {
+						ModCriteria.trigger(serverPlayer, ModCriteria.EVENT_SOLAR_FLARE);
+					}
 				}
 				if (!player.getAbilities().instabuild) {
 					stack.shrink(1);
@@ -335,6 +350,50 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 		}
 		level.sendParticles(ParticleTypes.LAVA, spawnPos.x, spawnPos.y + 1.2, spawnPos.z, 24, 0.6, 0.6, 0.6, 0.1);
 		return boss;
+	}
+
+	/**
+	 * Checks whether lighting this brazier completes an Ashen Sanctum 4-brazier ring (+-2, +-2 around a vault).
+	 * If all 4 are lit, breaks the chiseled vault seal around the treasure chest.
+	 */
+	public static boolean tryUnlockAshenSanctum(ServerLevel level, BlockPos litPos, @Nullable ServerPlayer actor) {
+		int[][] offsets = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
+		for (int[] off : offsets) {
+			BlockPos vaultCenter = litPos.offset(-off[0], 0, -off[1]);
+			boolean allLit = true;
+			for (int[] c : offsets) {
+				BlockPos bp = vaultCenter.offset(c[0], 0, c[1]);
+				BlockState bs = level.getBlockState(bp);
+				if (!bs.is(ModBlocks.EMBER_BRAZIER) || !bs.getValue(LIT)) {
+					allLit = false;
+					break;
+				}
+			}
+			if (!allLit) continue;
+			BlockPos[] sealPositions = {
+				vaultCenter.above(),
+				vaultCenter.north(),
+				vaultCenter.south(),
+				vaultCenter.east(),
+				vaultCenter.west()
+			};
+			int removed = 0;
+			for (BlockPos sp : sealPositions) {
+				if (level.getBlockState(sp).is(ModBlocks.CHISELED_SANCTUM_BRICKS)) {
+					level.setBlock(sp, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+					level.sendParticles(ParticleTypes.FLAME, sp.getX() + 0.5, sp.getY() + 0.5, sp.getZ() + 0.5, 16, 0.35, 0.35, 0.35, 0.08);
+					removed++;
+				}
+			}
+			if (removed > 0) {
+				level.playSound(null, vaultCenter, ModSounds.SANCTUM_UNLOCK, SoundSource.BLOCKS, 1.4F, 1.0F);
+				if (actor != null) {
+					ModCriteria.trigger(actor, ModCriteria.EVENT_ASHEN_SANCTUM);
+				}
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Override

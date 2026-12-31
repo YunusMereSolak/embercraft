@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "embercraft:block/hearthstone_anchor_top",
+    "side": "embercraft:block/hearthstone_anchor_side",
+    "bottom": "embercraft:block/sanctum_bricks"
+  }
+}

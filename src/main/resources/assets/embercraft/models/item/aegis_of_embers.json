@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "embercraft:item/aegis_of_embers"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "embercraft:charged": 1.0
+      },
+      "model": "embercraft:item/aegis_of_embers_charged"
+    }
+  ]
+}

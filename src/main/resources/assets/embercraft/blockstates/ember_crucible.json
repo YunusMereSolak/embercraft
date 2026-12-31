@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "heated=false": {
+      "model": "embercraft:block/ember_crucible"
+    },
+    "heated=true": {
+      "model": "embercraft:block/ember_crucible"
+    }
+  }
+}

@@ -32,6 +32,17 @@ public final class ModWorldGeneration {
 		EmbercraftMod.id("phoenix_egg_placed")
 	);
 
+	public static final Feature<NoneFeatureConfiguration> ASHEN_SANCTUM_FEATURE = Registry.register(
+		BuiltInRegistries.FEATURE,
+		EmbercraftMod.id("ashen_sanctum"),
+		new AshenSanctumFeature(NoneFeatureConfiguration.CODEC)
+	);
+
+	public static final ResourceKey<PlacedFeature> ASHEN_SANCTUM_PLACED_KEY = ResourceKey.create(
+		Registries.PLACED_FEATURE,
+		EmbercraftMod.id("ashen_sanctum_placed")
+	);
+
 	private ModWorldGeneration() {
 	}
 
@@ -48,11 +59,32 @@ public final class ModWorldGeneration {
 			PHOENIX_EGG_PLACED_KEY
 		);
 
+		BiomeModifications.addFeature(
+			BiomeSelectors.foundInOverworld(),
+			GenerationStep.Decoration.UNDERGROUND_STRUCTURES,
+			ASHEN_SANCTUM_PLACED_KEY
+		);
+
+		BiomeModifications.addFeature(
+			BiomeSelectors.includeByKey(Biomes.BASALT_DELTAS),
+			GenerationStep.Decoration.UNDERGROUND_STRUCTURES,
+			ASHEN_SANCTUM_PLACED_KEY
+		);
+
 		BiomeModifications.addSpawn(
 			BiomeSelectors.includeByKey(Biomes.NETHER_WASTES, Biomes.BASALT_DELTAS),
 			MobCategory.MONSTER,
 			ModEntities.CINDER_SENTINEL,
 			12,
+			1,
+			2
+		);
+
+		BiomeModifications.addSpawn(
+			BiomeSelectors.includeByKey(Biomes.NETHER_WASTES, Biomes.BASALT_DELTAS),
+			MobCategory.CREATURE,
+			ModEntities.CINDER_SALAMANDER,
+			10,
 			1,
 			2
 		);

@@ -83,9 +83,19 @@ public final class FireMechanics {
 	public static final int PHOENIX_REST_DURATION_TICKS = 90;
 	public static final float PHOENIX_REST_WAKE_DAMAGE_THRESHOLD = 70.0F;
 	public static final double PHOENIX_SAFE_PERCH_MIN_DIST = 20.0;
+	public static final int PHOENIX_PERCH_SCAN_RADIUS = 48;
+	public static final int ASHEN_SANCTUM_REGION_CHUNKS = 24;
+	public static final int ASHEN_SANCTUM_REGION_PADDING = 3;
 	public static final float SOVEREIGN_MAX_HEALTH = 180.0F;
 	public static final float SENTINEL_MAX_HEALTH = 45.0F;
 	public static final float SENTINEL_QUENCHED_DAMAGE_MULTIPLIER = 1.5F;
+
+	public enum PhoenixPerchKind {
+		TREE,
+		CACTUS,
+		ICE_SPIKE,
+		SOLID_GROUND
+	}
 
 	public static final int SURFACE_LEVEL_TOLERANCE = 6;
 	public static final int PHOENIX_HEART_MIN_SKY_LIGHT = 6;
@@ -302,5 +312,84 @@ public final class FireMechanics {
 			whole++;
 		}
 		return whole;
+	}
+
+	/**
+	 * Selects the highest-priority natural perch kind available (Tree -> Cactus -> Ice Spikes -> Solid Ground).
+	 * Returns null only if no solid perch candidate exists (never mid-air).
+	 */
+	public static PhoenixPerchKind choosePhoenixPerchKind(boolean hasTree, boolean hasCactus, boolean hasIceSpike, boolean hasSolidGround) {
+		if (hasTree) {
+			return PhoenixPerchKind.TREE;
+		}
+		if (hasCactus) {
+			return PhoenixPerchKind.CACTUS;
+		}
+		if (hasIceSpike) {
+			return PhoenixPerchKind.ICE_SPIKE;
+		}
+		if (hasSolidGround) {
+			return PhoenixPerchKind.SOLID_GROUND;
+		}
+		return null;
+	}
+
+	/**
+	 * Deterministic SplitMix64 mixing selecting ONE Ashen Sanctum target chunk per 24x24-chunk region.
+	 */
+	public static int[] computeAshenSanctumRegionChunk(long worldSeed, int regionX, int regionZ) {
+		long z = (worldSeed ^ 0xA5A5F0F012345678L) ^ (regionX * 0x9E3779B97F4A7C15L) ^ (regionZ * 0xBF58476D1CE4E5B9L);
+		z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+		z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+		z = z ^ (z >>> 31);
+
+		long z2 = z ^ 0x517CC1B727220A95L;
+		z2 = (z2 ^ (z2 >>> 30)) * 0xBF58476D1CE4E5B9L;
+		z2 = (z2 ^ (z2 >>> 27)) * 0x94D049BB133111EBL;
+		z2 = z2 ^ (z2 >>> 31);
+
+		int span = ASHEN_SANCTUM_REGION_CHUNKS - ASHEN_SANCTUM_REGION_PADDING * 2;
+		int localX = ASHEN_SANCTUM_REGION_PADDING + (int) Math.floorMod(z, span);
+		int localZ = ASHEN_SANCTUM_REGION_PADDING + (int) Math.floorMod(z2, span);
+		return new int[] {
+			regionX * ASHEN_SANCTUM_REGION_CHUNKS + localX,
+			regionZ * ASHEN_SANCTUM_REGION_CHUNKS + localZ
+		};
+	}
+
+	public static boolean isAshenSanctumTargetChunk(long worldSeed, int chunkX, int chunkZ) {
+		int regionX = Math.floorDiv(chunkX, ASHEN_SANCTUM_REGION_CHUNKS);
+		int regionZ = Math.floorDiv(chunkZ, ASHEN_SANCTUM_REGION_CHUNKS);
+		int[] target = computeAshenSanctumRegionChunk(worldSeed, regionX, regionZ);
+		return chunkX == target[0] && chunkZ == target[1];
+	}
+
+	/**
+	 * Computes recycled ingot/nugget return count proportional to remaining durability.
+	 */
+	public static int computeRecycleOutput(int baseYield, int damage, int maxDamage) {
+		if (baseYield <= 0) {
+			return 0;
+		}
+		if (maxDamage <= 0) {
+			return baseYield;
+		}
+		float ratio = Math.max(0.0F, Math.min(1.0F, (maxDamage - Math.max(0, damage)) / (float) maxDamage));
+		return Math.max(1, Math.round(baseYield * ratio));
+	}
+
+	/**
+	 * Computes Hearthstone Anchor link validity & comparator level for Ember Crucible.
+	 */
+	public static int computeCrucibleComparatorSignal(int lavaMb, boolean hasOutput) {
+		int lavaLevel = Math.max(0, Math.min(14, Math.round((lavaMb / 1000.0F) * 14.0F)));
+		return Math.min(15, lavaLevel + (hasOutput ? 1 : 0));
+	}
+
+	/**
+	 * Computes Aegis of Embers parry check (raised within 5 ticks = 0.25s).
+	 */
+	public static boolean isPerfectParryWindow(int blockingTicks) {
+		return blockingTicks >= 0 && blockingTicks <= 5;
 	}
 }

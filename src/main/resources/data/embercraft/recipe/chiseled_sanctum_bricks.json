@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S",
+    "S"
+  ],
+  "key": {
+    "S": {
+      "item": "embercraft:sanctum_bricks"
+    }
+  },
+  "result": {
+    "id": "embercraft:chiseled_sanctum_bricks",
+    "count": 2
+  }
+}

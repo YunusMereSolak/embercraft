@@ -1,0 +1,31 @@
+{
+  "parent": "embercraft:blazing_ingot",
+  "display": {
+    "icon": {
+      "id": "embercraft:aegis_of_embers"
+    },
+    "title": {
+      "translate": "advancement.embercraft.perfect_parry.title"
+    },
+    "description": {
+      "translate": "advancement.embercraft.perfect_parry.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "req": {
+      "trigger": "embercraft:ember_event",
+      "conditions": {
+        "event": "parry_aegis"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "req"
+    ]
+  ]
+}

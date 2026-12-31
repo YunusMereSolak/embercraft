@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "embercraft:item/ember_staff_soul"
+  }
+}

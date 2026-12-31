@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "OEO",
+    "ILI",
+    "OBO"
+  ],
+  "key": {
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "E": {
+      "item": "embercraft:ember_core"
+    },
+    "I": {
+      "item": "embercraft:blazing_ingot"
+    },
+    "L": {
+      "item": "minecraft:lodestone"
+    },
+    "B": {
+      "item": "embercraft:ember_brazier"
+    }
+  },
+  "result": {
+    "id": "embercraft:hearthstone_anchor",
+    "count": 1
+  }
+}
