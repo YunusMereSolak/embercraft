@@ -667,7 +667,15 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 			require(!sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation()),
 				"Missing armor trim atlas sprite: " + loc);
 		}
-		LOGGER.info("All 8 custom entity renderers, 5 custom 3D model layers, and Ember armor trim atlas sprites verified cleanly.");
+		for (String texPath : new String[]{
+			"textures/entity/villager/profession/pyrosmith.png",
+			"textures/entity/zombie_villager/profession/pyrosmith.png"
+		}) {
+			ResourceLocation loc = EmbercraftMod.id(texPath);
+			require(mc.getResourceManager().getResource(loc).isPresent(),
+				"Missing Pyrosmith villager profession texture: " + loc);
+		}
+		LOGGER.info("All 8 custom entity renderers, 5 custom 3D model layers, Ember armor trim atlas sprites, and Pyrosmith villager textures verified cleanly.");
 	}
 
 	private static void verifyBossAndSentinelModels(Minecraft mc) {

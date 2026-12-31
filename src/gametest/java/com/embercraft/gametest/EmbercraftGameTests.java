@@ -26,6 +26,7 @@ import com.embercraft.item.InfernoBladeItem;
 import com.embercraft.item.ModItems;
 import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
+import com.embercraft.registry.ModVillagers;
 import com.embercraft.sound.ModSounds;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -50,7 +51,10 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.Snowball;
@@ -2413,6 +2417,45 @@ public class EmbercraftGameTests implements FabricGameTest {
 			"Smithing trim recipe must NOT match non-armor item (Stick)");
 
 		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+	public void villagerAcquiresPyrosmithProfessionFromEmberCrucible(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		var poiHolder = BuiltInRegistries.POINT_OF_INTEREST_TYPE.getHolderOrThrow(ModVillagers.PYROSMITH_POI_KEY);
+		assertTrue(helper, VillagerProfession.ALL_ACQUIRABLE_JOBS.test(poiHolder),
+			"pyrosmith_poi must match VillagerProfession.ALL_ACQUIRABLE_JOBS");
+		assertTrue(helper, poiHolder.is(PoiTypeTags.ACQUIRABLE_JOB_SITE),
+			"pyrosmith_poi must be in #minecraft:acquirable_job_site");
+		assertTrue(helper, poiHolder.is(PoiTypeTags.VILLAGE),
+			"pyrosmith_poi must be in #minecraft:village");
+
+		// Build solid 5x5 floor at y=1, set daytime (work hours), place Ember Crucible at (3, 2, 3)
+		for (int x = 1; x <= 5; x++) {
+			for (int z = 1; z <= 5; z++) {
+				helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
+			}
+		}
+		level.setDayTime(2000L);
+		BlockPos crucibleRel = new BlockPos(3, 2, 3);
+		BlockPos crucibleAbs = helper.absolutePos(crucibleRel);
+		helper.setBlock(crucibleRel, ModBlocks.EMBER_CRUCIBLE.defaultBlockState());
+
+		var poiType = level.getPoiManager().getType(crucibleAbs);
+		assertTrue(helper, poiType.isPresent() && poiType.get().is(ModVillagers.PYROSMITH_POI_KEY),
+			"PoiManager must register pyrosmith_poi at placed Ember Crucible");
+
+		Villager villager = helper.spawn(EntityType.VILLAGER, new BlockPos(3, 2, 2));
+		villager.setVillagerData(villager.getVillagerData().setProfession(VillagerProfession.NONE));
+		villager.setAge(0);
+
+		helper.succeedWhen(() -> {
+			assertTrue(helper, villager.getVillagerData().getProfession() == ModVillagers.PYROSMITH,
+				"Unemployed villager must acquire Pyrosmith profession from Ember Crucible (was "
+					+ villager.getVillagerData().getProfession() + ")");
+			assertTrue(helper, !villager.getOffers().isEmpty(),
+				"Newly promoted Pyrosmith villager must generate non-empty trades");
+		});
 	}
 
 	private static void assertTrue(GameTestHelper helper, boolean condition, String message) {

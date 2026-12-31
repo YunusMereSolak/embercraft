@@ -389,6 +389,7 @@ class ModAssetsAndDataTest {
 		validIds.addAll(BLOCK_IDS);
 		validIds.addAll(ITEM_IDS);
 		validIds.addAll(ENCHANTMENT_IDS);
+		validIds.add("pyrosmith_poi");
 
 		Path mcTags = RESOURCES.resolve("data/minecraft/tags");
 		try (Stream<Path> paths = Files.walk(mcTags)) {
@@ -531,6 +532,28 @@ class ModAssetsAndDataTest {
 				}
 			}
 			assertTrue(opaqueCount > 0, "Trim texture must have non-transparent pixels: " + texPath);
+		}
+	}
+
+	@Test
+	void pyrosmithPoiTagAndProfessionTexturesExist() throws IOException {
+		Path tagPath = RESOURCES.resolve("data/minecraft/tags/point_of_interest_type/acquirable_job_site.json");
+		assertTrue(Files.exists(tagPath), "Missing acquirable_job_site.json POI tag");
+		JsonObject tagObj = JsonParser.parseString(Files.readString(tagPath)).getAsJsonObject();
+		List<String> values = tagObj.getAsJsonArray("values").asList().stream()
+			.map(JsonElement::getAsString).toList();
+		assertTrue(values.contains("embercraft:pyrosmith_poi"),
+			"acquirable_job_site.json must contain embercraft:pyrosmith_poi");
+
+		for (String rel : List.of(
+			"textures/entity/villager/profession/pyrosmith.png",
+			"textures/entity/zombie_villager/profession/pyrosmith.png"
+		)) {
+			Path texPath = ASSETS.resolve(rel);
+			assertTrue(Files.exists(texPath), "Missing Pyrosmith texture: " + texPath);
+			int[] dims = readPngDimensions(texPath);
+			assertEquals(64, dims[0], "Pyrosmith texture width must be 64px: " + texPath);
+			assertEquals(64, dims[1], "Pyrosmith texture height must be 64px: " + texPath);
 		}
 	}
 
