@@ -1,5 +1,6 @@
 package com.embercraft.item;
 
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -34,7 +35,7 @@ public class EmberStaffItem extends Item {
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		if (player.getCooldowns().isOnCooldown(this)) {
+		if (player.isSpectator() || player.getCooldowns().isOnCooldown(this)) {
 			return InteractionResultHolder.pass(stack);
 		}
 
@@ -71,7 +72,7 @@ public class EmberStaffItem extends Item {
 		double radius = FireMechanics.RING_OF_FIRE_RADIUS;
 		AABB box = player.getBoundingBox().inflate(radius, 2.5, radius);
 
-		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, box, e -> e != player && e.isAlive());
+		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, box, e -> CombatSafety.canHarmTarget(player, e));
 		int affected = 0;
 		for (LivingEntity target : targets) {
 			if (target.position().distanceToSqr(origin) <= radius * radius) {

@@ -1,5 +1,6 @@
 package com.embercraft.item;
 
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -32,9 +33,11 @@ public class CinderHammerItem extends PickaxeItem {
 
 	@Override
 	public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-		target.igniteForSeconds(3.0F);
-		if (!attacker.level().isClientSide && attacker.level() instanceof ServerLevel serverLevel && attacker.fallDistance > 1.5F) {
-			triggerShockwave(serverLevel, attacker, target.position());
+		if (!attacker.level().isClientSide && CombatSafety.canHarmTarget(attacker, target)) {
+			target.igniteForSeconds(3.0F);
+			if (attacker.level() instanceof ServerLevel serverLevel && attacker.fallDistance > 1.5F) {
+				triggerShockwave(serverLevel, attacker, target.position());
+			}
 		}
 		return super.hurtEnemy(stack, target, attacker);
 	}
@@ -42,7 +45,7 @@ public class CinderHammerItem extends PickaxeItem {
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		if (player.getCooldowns().isOnCooldown(this)) {
+		if (player.isSpectator() || player.getCooldowns().isOnCooldown(this)) {
 			return InteractionResultHolder.pass(stack);
 		}
 		if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
@@ -60,7 +63,7 @@ public class CinderHammerItem extends PickaxeItem {
 			center.x + radius, center.y + 3.0, center.z + radius
 		);
 
-		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, box, e -> e != attacker && e.isAlive());
+		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, box, e -> CombatSafety.canHarmTarget(attacker, e));
 		int hit = 0;
 		for (LivingEntity target : targets) {
 			if (target.position().distanceToSqr(center) <= radius * radius) {

@@ -7,6 +7,9 @@
 	"entrypoints": {
 		"fabric-gametest": [
 			"com.embercraft.gametest.EmbercraftGameTests"
+		],
+		"client": [
+			"com.embercraft.gametest.EmbercraftClientGameTests"
 		]
 	},
 	"depends": {

@@ -35,26 +35,35 @@ public final class EmberHudOverlay {
 	}
 
 	private static void renderPhoenixFlash(GuiGraphics graphics, int width, int height, float partialTick) {
-		if (ClientAnimationState.phoenixFlashTicks <= 0) {
+		if (ClientAnimationState.phoenixFlashTicks <= 0 || ClientAnimationState.phoenixFlashMaxTicks <= 0) {
 			return;
 		}
 		float progress = (ClientAnimationState.phoenixFlashTicks - partialTick) / ClientAnimationState.phoenixFlashMaxTicks;
 		float clamped = Mth.clamp(progress, 0.0F, 1.0F);
 		int alpha = (int) (clamped * (ClientAnimationState.phoenixFlashStage == 1 ? 115 : 70));
+		if (alpha <= 0) {
+			return;
+		}
 		int rgb = ClientAnimationState.phoenixFlashStage == 1 ? 0xFFAE22 : 0x2B1A16;
 		graphics.fill(0, 0, width, height, (alpha << 24) | rgb);
 	}
 
 	private static void renderCharmRescueAnimation(GuiGraphics graphics, int width, int height, float partialTick) {
-		if (ClientAnimationState.charmRescueTicks <= 0) {
+		if (ClientAnimationState.charmRescueTicks <= 0 || ClientAnimationState.charmRescueMaxTicks <= 0) {
 			return;
 		}
-		float elapsed = (ClientAnimationState.charmRescueMaxTicks - ClientAnimationState.charmRescueTicks + partialTick)
-			/ ClientAnimationState.charmRescueMaxTicks;
+		float elapsed = Mth.clamp(
+			(ClientAnimationState.charmRescueMaxTicks - ClientAnimationState.charmRescueTicks + partialTick)
+				/ ClientAnimationState.charmRescueMaxTicks,
+			0.0F,
+			1.0F
+		);
 		float scale = (float) Math.sin(elapsed * Math.PI) * 5.0F + 0.6F;
-		int alpha = (int) ((1.0F - elapsed) * 90);
-		int glowColor = (alpha << 24) | (ClientAnimationState.charmRescueEternal ? 0xD966FF : 0xFF7711);
-		graphics.fill(0, 0, width, height, glowColor);
+		int alpha = Mth.clamp((int) ((1.0F - elapsed) * 90), 0, 255);
+		if (alpha > 0) {
+			int glowColor = (alpha << 24) | (ClientAnimationState.charmRescueEternal ? 0xD966FF : 0xFF7711);
+			graphics.fill(0, 0, width, height, glowColor);
+		}
 
 		ItemStack charmStack = new ItemStack(
 			ClientAnimationState.charmRescueEternal ? ModItems.ETERNAL_FLAME_CHARM : ModItems.FLAME_CHARM
@@ -69,6 +78,9 @@ public final class EmberHudOverlay {
 	}
 
 	private static void renderCrosshairCooldownAndCharge(GuiGraphics graphics, Minecraft mc, Player player, int width, int height, float partialTick) {
+		if (player.isSpectator()) {
+			return;
+		}
 		ItemStack main = player.getMainHandItem();
 		ItemStack off = player.getOffhandItem();
 		ItemStack active = isEmberHudItem(main) ? main : (isEmberHudItem(off) ? off : ItemStack.EMPTY);

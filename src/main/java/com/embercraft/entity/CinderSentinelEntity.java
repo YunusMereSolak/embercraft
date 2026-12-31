@@ -9,6 +9,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -112,6 +113,14 @@ public class CinderSentinelEntity extends Monster {
 	}
 
 	@Override
+	public boolean isAlliedTo(Entity other) {
+		if (other instanceof CinderSentinelEntity || other instanceof EmberSovereignEntity) {
+			return true;
+		}
+		return super.isAlliedTo(other);
+	}
+
+	@Override
 	public boolean doHurtTarget(Entity target) {
 		this.startAnim(ANIM_MELEE, 14);
 		boolean hit = super.doHurtTarget(target);
@@ -123,11 +132,13 @@ public class CinderSentinelEntity extends Monster {
 
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
-		if (source.getDirectEntity() instanceof Snowball) {
+		if (!this.level().isClientSide && this.isAlive() && source.getDirectEntity() instanceof Snowball) {
 			this.setQuenched(true);
 			this.playSound(ModSounds.CINDER_SENTINEL_QUENCH, 1.0F, 1.05F);
 		}
-		float finalAmount = this.isQuenched() ? amount * FireMechanics.SENTINEL_QUENCHED_DAMAGE_MULTIPLIER : amount;
+		float finalAmount = this.isQuenched() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+			? amount * FireMechanics.SENTINEL_QUENCHED_DAMAGE_MULTIPLIER
+			: amount;
 		return super.hurt(source, finalAmount);
 	}
 
@@ -135,6 +146,9 @@ public class CinderSentinelEntity extends Monster {
 	public void aiStep() {
 		super.aiStep();
 		if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
+			if (!this.isAlive()) {
+				return;
+			}
 			int animT = this.getAnimTicks();
 			if (animT > 0) {
 				this.entityData.set(ANIM_TICKS, animT - 1);
@@ -170,7 +184,8 @@ public class CinderSentinelEntity extends Monster {
 	private void shootCinderBolt(ServerLevel level, LivingEntity target) {
 		this.startAnim(ANIM_SHOOT, 16);
 		Vec3 start = this.getEyePosition().add(0.0, -0.2, 0.0);
-		Vec3 dir = target.getBoundingBox().getCenter().subtract(start).normalize();
+		Vec3 diff = target.getBoundingBox().getCenter().subtract(start);
+		Vec3 dir = diff.lengthSqr() < 1.0E-4 ? this.getLookAngle() : diff.normalize();
 		SmallFireball bolt = new SmallFireball(level, this, dir);
 		bolt.setPos(start.x, start.y, start.z);
 		level.addFreshEntity(bolt);
@@ -186,7 +201,7 @@ public class CinderSentinelEntity extends Monster {
 	@Override
 	public void readAdditionalSaveData(CompoundTag tag) {
 		super.readAdditionalSaveData(tag);
-		this.quenchedTicks = tag.getInt("QuenchedTicks");
+		this.quenchedTicks = Math.max(0, Math.min(600, tag.getInt("QuenchedTicks")));
 		this.entityData.set(QUENCHED, this.quenchedTicks > 0);
 	}
 
@@ -227,6 +242,11 @@ public class CinderSentinelEntity extends Monster {
 			}
 			double distSq = this.mob.distanceToSqr(target);
 			return distSq >= 36.0 && distSq <= 324.0;
+		}
+
+		@Override
+		public void stop() {
+			this.mob.getMoveControl().strafe(0.0F, 0.0F);
 		}
 
 		@Override

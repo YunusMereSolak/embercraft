@@ -1,16 +1,18 @@
 package com.embercraft.entity;
 
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -47,10 +49,16 @@ public class EmberPoolEntity extends Entity {
 	@Override
 	public void tick() {
 		super.tick();
-		this.remainingTicks--;
 		double radius = FireMechanics.EMBER_FLASK_RADIUS;
 
 		if (this.level() instanceof ServerLevel serverLevel) {
+			if (this.isInWater()) {
+				serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8F, 1.0F);
+				serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.2, this.getZ(), 10, 0.6, 0.2, 0.6, 0.02);
+				this.discard();
+				return;
+			}
+			this.remainingTicks--;
 			if (this.remainingTicks % 2 == 0) {
 				for (int i = 0; i < 8; i++) {
 					double angle = this.random.nextDouble() * Math.PI * 2.0;
@@ -65,15 +73,24 @@ public class EmberPoolEntity extends Entity {
 			}
 
 			if (this.remainingTicks % 10 == 0) {
+				LivingEntity owner = null;
+				if (this.ownerUuid != null) {
+					owner = serverLevel.getServer().getPlayerList().getPlayer(this.ownerUuid);
+					if (owner == null && serverLevel.getEntity(this.ownerUuid) instanceof LivingEntity livingOwner) {
+						owner = livingOwner;
+					}
+				}
+				LivingEntity resolvedOwner = owner;
 				AABB box = new AABB(
 					this.getX() - radius, this.getY() - 0.5, this.getZ() - radius,
 					this.getX() + radius, this.getY() + 1.8, this.getZ() + radius
 				);
-				List<LivingEntity> entities = serverLevel.getEntitiesOfClass(LivingEntity.class, box, e -> !(e instanceof ArmorStand) && e.isAlive());
+				List<LivingEntity> entities = serverLevel.getEntitiesOfClass(
+					LivingEntity.class,
+					box,
+					e -> CombatSafety.canHarmOwnedTarget(serverLevel, this.ownerUuid, resolvedOwner, e)
+				);
 				for (LivingEntity entity : entities) {
-					if (this.ownerUuid != null && this.ownerUuid.equals(entity.getUUID())) {
-						continue;
-					}
 					double dx = entity.getX() - this.getX();
 					double dz = entity.getZ() - this.getZ();
 					if (dx * dx + dz * dz <= radius * radius) {
@@ -93,7 +110,7 @@ public class EmberPoolEntity extends Entity {
 	@Override
 	protected void readAdditionalSaveData(CompoundTag tag) {
 		if (tag.contains("RemainingTicks")) {
-			this.remainingTicks = tag.getInt("RemainingTicks");
+			this.remainingTicks = Math.max(0, Math.min(FireMechanics.EMBER_FLASK_DURATION_TICKS * 4, tag.getInt("RemainingTicks")));
 		}
 		if (tag.hasUUID("Owner")) {
 			this.ownerUuid = tag.getUUID("Owner");

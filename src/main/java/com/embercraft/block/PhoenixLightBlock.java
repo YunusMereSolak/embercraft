@@ -41,7 +41,8 @@ public class PhoenixLightBlock extends Block {
 		AABB box = new AABB(pos).inflate(2.5);
 		List<Player> players = level.getEntitiesOfClass(Player.class, box);
 		for (Player player : players) {
-			if (PhoenixHeartLightHandler.isHoldingPhoenixHeart(player)
+			if (player.isAlive() && !player.isSpectator()
+				&& PhoenixHeartLightHandler.isHoldingPhoenixHeart(player)
 				&& PhoenixHeartLightHandler.canPlayerIlluminate(level, player)) {
 				level.scheduleTick(pos, this, 6);
 				return;

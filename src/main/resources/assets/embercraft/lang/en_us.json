@@ -74,6 +74,7 @@
   "tooltip.embercraft.ember_armor.2": "Full Set: Ignites melee attackers & boosts lava swimming.",
   "hud.embercraft.autosmelt_off": "Auto-Smelt: OFF",
   "message.embercraft.phoenix_egg_needs_surface_lava": "The Phoenix Egg only awakens in Overworld surface lava under the open sky!",
+  "message.embercraft.phoenix_egg_needs_2x2_lava": "The Phoenix Egg requires at least a 2x2 Overworld surface lava pool!",
   "advancement.embercraft.root.title": "First Spark",
   "advancement.embercraft.root.desc": "Obtain an Ember Crystal.",
   "advancement.embercraft.blazing_ingot.title": "Forged in Flame",
@@ -121,7 +122,7 @@
   "codex.embercraft.welcome": "Click any chapter to inspect recipes, stats & boss guides.",
   "codex.embercraft.p1.title": "Core Materials",
   "codex.embercraft.p1.sub": "Ember Crystal & Ingot",
-  "codex.embercraft.p1.body": "Mine Ember Ore underground for Ember Crystals (smelts 16 items). Combine crystals with a Gold Ingot to forge Blazing Ingots.",
+  "codex.embercraft.p1.body": "Mine Ember Ore underground for Ember Crystals (smelts 16 items). Combine 2 crystals with an Iron Ingot and Coal to forge Blazing Ingots.",
   "codex.embercraft.p1.extra": "9x Blazing Ingot crafts a Blazing Block (light 15, burns entities unless wearing Ember Armor).",
   "codex.embercraft.p2.title": "Inferno Blade",
   "codex.embercraft.p2.sub": "Fire Sword",
@@ -157,6 +158,6 @@
   "codex.embercraft.p9.extra": "Eternal Flame Charm is unbreakable, has half cooldown & grants Regen + Absorption II.",
   "codex.embercraft.p10.title": "The Phoenix",
   "codex.embercraft.p10.sub": "Final Boss",
-  "codex.embercraft.p10.body": "Find the ultra-rare 2x2x2 Phoenix Egg (~1 per 1000x1000 blocks). Toss it into Overworld SURFACE lava to awaken the Phoenix.",
-  "codex.embercraft.p10.extra": "Always flies; perches out of reach if players hide indoors. Reborn ONCE from ash! 2nd death drops Phoenix Heart (surface torch light)."
+  "codex.embercraft.p10.body": "Find the ultra-rare 2x2x2 Phoenix Egg (~1 per 1000x1000 blocks). Toss it into a 2x2+ Overworld SURFACE lava pool to awaken the Phoenix.",
+  "codex.embercraft.p10.extra": "Immune to fire & lightning. Emerges over 5s, blocks arrows on safe perches, and periodically rests on the ground in combat. Reborn ONCE!"
 }

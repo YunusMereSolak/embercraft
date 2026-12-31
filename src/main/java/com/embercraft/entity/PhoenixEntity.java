@@ -1,6 +1,7 @@
 package com.embercraft.entity;
 
 import com.embercraft.advancement.ModCriteria;
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import com.embercraft.network.ModNetworking;
 import com.embercraft.sound.ModSounds;
@@ -16,12 +17,16 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.FlyingMoveControl;
@@ -30,9 +35,9 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
-import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -57,6 +62,7 @@ public class PhoenixEntity extends Monster {
 	public static final int PHASE_FIRST_LIFE = 0;
 	public static final int PHASE_REBIRTHING = 1;
 	public static final int PHASE_REBORN = 2;
+	public static final int PHASE_EMERGING = 3;
 
 	public static final int ATTACK_SOARING = 0;
 	public static final int ATTACK_FEATHER_BARRAGE = 1;
@@ -64,11 +70,16 @@ public class PhoenixEntity extends Monster {
 	public static final int ATTACK_CYCLONE = 3;
 	public static final int ATTACK_SEEKING_PERCH = 4;
 	public static final int ATTACK_PERCHED = 5;
+	public static final int ATTACK_DESCENDING_REST = 6;
+	public static final int ATTACK_RESTING = 7;
 
 	private static final EntityDataAccessor<Integer> PHASE_STATE = SynchedEntityData.defineId(
 		PhoenixEntity.class, EntityDataSerializers.INT
 	);
 	private static final EntityDataAccessor<Integer> REBIRTH_TICKS = SynchedEntityData.defineId(
+		PhoenixEntity.class, EntityDataSerializers.INT
+	);
+	private static final EntityDataAccessor<Integer> EMERGE_TICKS = SynchedEntityData.defineId(
 		PhoenixEntity.class, EntityDataSerializers.INT
 	);
 	private static final EntityDataAccessor<Integer> ATTACK_STATE = SynchedEntityData.defineId(
@@ -89,8 +100,18 @@ public class PhoenixEntity extends Monster {
 	private int activeAttackTicks;
 	private int flapSoundCooldown = 16;
 	private double orbitAngle;
+	private int perchSeekTicks;
 	@Nullable
 	private Vec3 perchTarget;
+	private double emergeBaseX;
+	private double emergeBaseY;
+	private double emergeBaseZ;
+	private int flightStaminaTicks = FireMechanics.PHOENIX_FLIGHT_STAMINA_TICKS;
+	private int restTicksRemaining;
+	private float damageTakenDuringRest;
+	@Nullable
+	private Vec3 restTarget;
+	private int restSeekTicks;
 
 	public PhoenixEntity(EntityType<? extends PhoenixEntity> entityType, Level level) {
 		super(entityType, level);
@@ -126,6 +147,7 @@ public class PhoenixEntity extends Monster {
 		super.defineSynchedData(builder);
 		builder.define(PHASE_STATE, PHASE_FIRST_LIFE);
 		builder.define(REBIRTH_TICKS, 0);
+		builder.define(EMERGE_TICKS, 0);
 		builder.define(ATTACK_STATE, ATTACK_SOARING);
 		builder.define(BANK_ANGLE, 0.0F);
 	}
@@ -145,6 +167,10 @@ public class PhoenixEntity extends Monster {
 		return this.entityData.get(REBIRTH_TICKS);
 	}
 
+	public int getEmergeTicks() {
+		return this.entityData.get(EMERGE_TICKS);
+	}
+
 	public int getAttackState() {
 		return this.entityData.get(ATTACK_STATE);
 	}
@@ -161,12 +187,40 @@ public class PhoenixEntity extends Monster {
 		return this.getPhaseState() == PHASE_REBIRTHING;
 	}
 
+	public boolean isEmerging() {
+		return this.getPhaseState() == PHASE_EMERGING;
+	}
+
 	public boolean isSeekingPerch() {
 		return this.getAttackState() == ATTACK_SEEKING_PERCH;
 	}
 
 	public boolean isPerched() {
 		return this.getAttackState() == ATTACK_PERCHED;
+	}
+
+	public boolean isSafePerched() {
+		return this.getAttackState() == ATTACK_PERCHED;
+	}
+
+	public boolean isDescendingToRest() {
+		return this.getAttackState() == ATTACK_DESCENDING_REST;
+	}
+
+	public boolean isResting() {
+		return this.getAttackState() == ATTACK_RESTING;
+	}
+
+	public int getFlightStaminaTicks() {
+		return this.flightStaminaTicks;
+	}
+
+	public void triggerExhaustedRest() {
+		this.flightStaminaTicks = 0;
+		this.activeAttackTicks = 0;
+		this.restTarget = null;
+		this.restSeekTicks = 0;
+		this.entityData.set(ATTACK_STATE, ATTACK_DESCENDING_REST);
 	}
 
 	@Nullable
@@ -184,6 +238,12 @@ public class PhoenixEntity extends Monster {
 	}
 
 	@Override
+	public void setCustomName(@Nullable Component name) {
+		super.setCustomName(name);
+		this.bossEvent.setName(this.getDisplayName());
+	}
+
+	@Override
 	public void startSeenByPlayer(ServerPlayer player) {
 		super.startSeenByPlayer(player);
 		this.bossEvent.addPlayer(player);
@@ -196,14 +256,58 @@ public class PhoenixEntity extends Monster {
 	}
 
 	@Override
+	public void remove(RemovalReason reason) {
+		super.remove(reason);
+		this.bossEvent.removeAllPlayers();
+	}
+
+	@Override
+	public boolean isAlliedTo(Entity other) {
+		return other instanceof PhoenixEntity || super.isAlliedTo(other);
+	}
+
+	@Override
+	public boolean isInvulnerableTo(DamageSource source) {
+		if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_LIGHTNING)) {
+			return true;
+		}
+		return super.isInvulnerableTo(source);
+	}
+
+	@Override
+	public void thunderHit(ServerLevel level, LightningBolt lightning) {
+		// Immune to lightning strikes and fire ignition
+	}
+
+	@Override
+	public boolean isPushable() {
+		return !this.isEmerging() && !this.isRebirthing() && super.isPushable();
+	}
+
+	@Override
 	public boolean hurt(DamageSource source, float amount) {
-		if (this.isRebirthing() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+		if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_LIGHTNING)) {
 			return false;
 		}
+		if ((this.isEmerging() || this.isRebirthing()) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+			return false;
+		}
+		if (this.isSafePerched() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+			&& (source.is(DamageTypeTags.IS_PROJECTILE) || source.getDirectEntity() instanceof AbstractArrow)) {
+			if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
+				serverLevel.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 1.0, this.getZ(), 6, 0.4, 0.4, 0.4, 0.03);
+				this.playSound(SoundEvents.SHIELD_BLOCK, 0.5F, 1.35F);
+			}
+			return false;
+		}
+		float hpBefore = this.getHealth();
 		boolean result = super.hurt(source, amount);
-		// Wake up immediately if struck while perched!
-		if (result && (this.isPerched() || this.isSeekingPerch()) && !this.isRebirthing()) {
-			this.takeOffFromPerch();
+		if (result) {
+			if (this.isResting()) {
+				this.damageTakenDuringRest += Math.max(0.0F, hpBefore - this.getHealth());
+			} else if ((this.isSafePerched() || this.isSeekingPerch()) && !this.isRebirthing() && !this.isEmerging()) {
+				this.takeOffFromPerch();
+			}
 		}
 		return result;
 	}
@@ -216,8 +320,12 @@ public class PhoenixEntity extends Monster {
 		}
 		super.die(source);
 		this.bossEvent.setProgress(0.0F);
-		if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
-			List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(64.0));
+		if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel && this.hasReborn) {
+			List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(
+				ServerPlayer.class,
+				this.getBoundingBox().inflate(64.0),
+				p -> !p.isSpectator()
+			);
 			for (ServerPlayer player : nearby) {
 				ModCriteria.trigger(player, ModCriteria.EVENT_SLAY_PHOENIX);
 			}
@@ -236,6 +344,11 @@ public class PhoenixEntity extends Monster {
 
 	public void takeOffFromPerch() {
 		this.perchTarget = null;
+		this.perchSeekTicks = 0;
+		this.restTarget = null;
+		this.restSeekTicks = 0;
+		this.restTicksRemaining = 0;
+		this.damageTakenDuringRest = 0.0F;
 		this.entityData.set(ATTACK_STATE, ATTACK_SOARING);
 		this.setDeltaMovement(0.0, 0.45, 0.0);
 		if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
@@ -244,10 +357,61 @@ public class PhoenixEntity extends Monster {
 		}
 	}
 
+	public void startLavaEmergence(double centerX, double lavaSurfaceY, double centerZ) {
+		this.emergeBaseX = centerX;
+		this.emergeBaseY = lavaSurfaceY;
+		this.emergeBaseZ = centerZ;
+		this.perchTarget = null;
+		this.perchSeekTicks = 0;
+		this.restTarget = null;
+		this.restSeekTicks = 0;
+		this.restTicksRemaining = 0;
+		this.damageTakenDuringRest = 0.0F;
+		this.flightStaminaTicks = FireMechanics.PHOENIX_FLIGHT_STAMINA_TICKS;
+		this.entityData.set(PHASE_STATE, PHASE_EMERGING);
+		this.entityData.set(EMERGE_TICKS, 0);
+		this.entityData.set(ATTACK_STATE, ATTACK_SOARING);
+		this.entityData.set(BANK_ANGLE, 0.0F);
+		this.setInvulnerable(true);
+		this.noPhysics = true;
+		this.setDeltaMovement(Vec3.ZERO);
+		this.setPos(centerX, lavaSurfaceY - 1.35, centerZ);
+		this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+		this.bossEvent.setProgress(0.0F);
+	}
+
+	public void completeLavaEmergence() {
+		this.entityData.set(PHASE_STATE, PHASE_FIRST_LIFE);
+		this.entityData.set(EMERGE_TICKS, FireMechanics.PHOENIX_EMERGE_DURATION_TICKS);
+		this.entityData.set(ATTACK_STATE, ATTACK_SOARING);
+		this.entityData.set(BANK_ANGLE, 0.0F);
+		this.noPhysics = false;
+		this.setInvulnerable(false);
+		this.flightStaminaTicks = FireMechanics.PHOENIX_FLIGHT_STAMINA_TICKS;
+		if (this.level() instanceof ServerLevel serverLevel) {
+			preventBlockEmbedding(serverLevel);
+			if (serverLevel.noCollision(this, this.getBoundingBox().move(0.0, 0.4, 0.0))) {
+				this.setDeltaMovement(0.0, 0.35, 0.0);
+			} else {
+				this.setDeltaMovement(Vec3.ZERO);
+			}
+		} else {
+			this.setDeltaMovement(0.0, 0.35, 0.0);
+		}
+		this.bossEvent.setColor(BossEvent.BossBarColor.YELLOW);
+		this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
+	}
+
 	public void startRebirth() {
 		this.dead = false;
 		this.deathTime = 0;
 		this.perchTarget = null;
+		this.perchSeekTicks = 0;
+		this.restTarget = null;
+		this.restSeekTicks = 0;
+		this.restTicksRemaining = 0;
+		this.damageTakenDuringRest = 0.0F;
+		this.activeAttackTicks = 0;
 		this.setHealth(1.0F);
 		this.entityData.set(PHASE_STATE, PHASE_REBIRTHING);
 		this.entityData.set(REBIRTH_TICKS, 0);
@@ -273,7 +437,9 @@ public class PhoenixEntity extends Monster {
 		this.setHealth(this.getMaxHealth());
 		this.setInvulnerable(false);
 		this.bossEvent.setColor(BossEvent.BossBarColor.PURPLE);
-		this.bossEvent.setName(Component.translatable("entity.embercraft.phoenix.reborn"));
+		if (!this.hasCustomName()) {
+			this.bossEvent.setName(Component.translatable("entity.embercraft.phoenix.reborn"));
+		}
 		this.bossEvent.setProgress(1.0F);
 
 		var damageAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
@@ -287,7 +453,11 @@ public class PhoenixEntity extends Monster {
 		this.attackCooldown = 35;
 
 		if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
-			List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(64.0));
+			List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(
+				ServerPlayer.class,
+				this.getBoundingBox().inflate(64.0),
+				p -> !p.isSpectator()
+			);
 			for (ServerPlayer player : nearby) {
 				ModCriteria.trigger(player, ModCriteria.EVENT_PHOENIX_REBIRTH);
 			}
@@ -337,39 +507,264 @@ public class PhoenixEntity extends Monster {
 	private Vec3 findUnreachablePerch(ServerLevel level, @Nullable Player nearestPlayer) {
 		BlockPos ref = nearestPlayer != null ? nearestPlayer.blockPosition() : this.blockPosition();
 		double refY = ref.getY();
+		List<Player> survivalPlayers = level.getEntitiesOfClass(
+			Player.class,
+			this.getBoundingBox().inflate(64.0),
+			p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+		);
 
-		// Pass 1: high open-sky solid perch at least 8 blocks above reference and 12 blocks away
-		for (int attempt = 0; attempt < 24; attempt++) {
-			double angle = (Math.PI * 2.0 * attempt) / 24.0;
-			double dist = 14.0 + (attempt % 3) * 5.0;
-			int tx = ref.getX() + (int) Math.round(Math.cos(angle) * dist);
-			int tz = ref.getZ() + (int) Math.round(Math.sin(angle) * dist);
-			int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
-			if (FireMechanics.isPerchUnreachable(surfY, refY, dist)
-				&& level.getBlockState(new BlockPos(tx, surfY, tz)).isAir()
-				&& level.getBlockState(new BlockPos(tx, surfY + 1, tz)).isAir()) {
-				return new Vec3(tx + 0.5, surfY + 0.5, tz + 0.5);
+		// Pass 1: highest elevated solid non-fluid perch (>= 6 blocks above ref and >= 16 blocks from all survival players)
+		Vec3 bestElevated = null;
+		double bestY = Double.NEGATIVE_INFINITY;
+		for (int radius : new int[]{18, 24, 30}) {
+			for (int attempt = 0; attempt < 24; attempt++) {
+				double angle = (Math.PI * 2.0 * attempt) / 24.0;
+				int tx = ref.getX() + (int) Math.round(Math.cos(angle) * radius);
+				int tz = ref.getZ() + (int) Math.round(Math.sin(angle) * radius);
+				if (!level.isLoaded(new BlockPos(tx, ref.getY(), tz))) {
+					continue;
+				}
+				int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
+				BlockPos floorPos = new BlockPos(tx, surfY - 1, tz);
+				if (surfY < refY + 6.0 || !isSafeSolidPerch(level, floorPos)) {
+					continue;
+				}
+				Vec3 candidate = new Vec3(tx + 0.5, surfY, tz + 0.5);
+				if (isFarFromPlayers(candidate, survivalPlayers, 16.0) && surfY > bestY) {
+					bestY = surfY;
+					bestElevated = candidate;
+				}
+			}
+		}
+		if (bestElevated != null) {
+			return bestElevated;
+		}
+
+		// Pass 2: flat-terrain solid ground landing safely far (>= 22 blocks) from ALL survival players
+		for (int radius : new int[]{26, 30, 34}) {
+			for (int attempt = 0; attempt < 24; attempt++) {
+				double angle = (Math.PI * 2.0 * attempt) / 24.0;
+				int tx = ref.getX() + (int) Math.round(Math.cos(angle) * radius);
+				int tz = ref.getZ() + (int) Math.round(Math.sin(angle) * radius);
+				if (!level.isLoaded(new BlockPos(tx, ref.getY(), tz))) {
+					continue;
+				}
+				int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
+				BlockPos floorPos = new BlockPos(tx, surfY - 1, tz);
+				if (!isSafeSolidPerch(level, floorPos)) {
+					continue;
+				}
+				Vec3 candidate = new Vec3(tx + 0.5, surfY, tz + 0.5);
+				if (isFarFromPlayers(candidate, survivalPlayers, 22.0)) {
+					return candidate;
+				}
 			}
 		}
 
-		// Pass 2: fallback sky-roost safely above reach on flat terrain / superflat worlds
+		// Pass 3: ocean/void fallback sky-roost safely elevated above reach and free of blocks
 		double angle = this.orbitAngle + 0.5;
-		double rx = ref.getX() + Math.cos(angle) * 16.0;
-		double rz = ref.getZ() + Math.sin(angle) * 16.0;
-		double ry = Math.max(this.getY(), refY + 16.0);
-		return new Vec3(rx, ry, rz);
+		double rx = ref.getX() + Math.cos(angle) * 24.0;
+		double rz = ref.getZ() + Math.sin(angle) * 24.0;
+		double ry = Math.min(level.getMaxBuildHeight() - 4, Math.max(this.getY(), refY + 16.0));
+		for (int dy = 0; dy <= 16 && ry + dy < level.getMaxBuildHeight() - 2; dy++) {
+			Vec3 candidate = new Vec3(rx, ry + dy, rz);
+			if (canSafelyOccupy(level, candidate)) {
+				return candidate;
+			}
+		}
+		return findClearSkyPosAbove(level, this.position(), 2.0);
+	}
+
+	private boolean canSafelyOccupy(ServerLevel level, Vec3 pos) {
+		AABB box = this.getDimensions(Pose.STANDING).makeBoundingBox(pos);
+		return level.noCollision(this, box) && !level.containsAnyLiquid(box);
+	}
+
+	private boolean hasClearLineOfFlight(ServerLevel level, Vec3 from, Vec3 to) {
+		double dist = from.distanceTo(to);
+		if (dist < 0.1) {
+			return canSafelyOccupy(level, to);
+		}
+		int steps = Math.max(2, Mth.ceil(dist / 0.65));
+		for (int i = 1; i <= steps; i++) {
+			double frac = (double) i / steps;
+			Vec3 sample = new Vec3(
+				Mth.lerp(frac, from.x, to.x),
+				Mth.lerp(frac, from.y, to.y),
+				Mth.lerp(frac, from.z, to.z)
+			);
+			if (!canSafelyOccupy(level, sample)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private Vec3 findClearSkyPosAbove(ServerLevel level, Vec3 origin, double startOffsetY) {
+		for (double dy = startOffsetY; dy <= 24.0 && origin.y + dy < level.getMaxBuildHeight() - 2; dy += 1.0) {
+			Vec3 candidate = new Vec3(origin.x, origin.y + dy, origin.z);
+			if (canSafelyOccupy(level, candidate)) {
+				return candidate;
+			}
+		}
+		return origin;
+	}
+
+	private boolean isSafeSolidPerch(ServerLevel level, BlockPos floorPos) {
+		BlockState floor = level.getBlockState(floorPos);
+		if (!floor.blocksMotion() || !floor.getFluidState().isEmpty()) {
+			return false;
+		}
+		// Require full 3x3 horizontal x 2 vertical clearance so the 1.8x1.8 hitbox never clips walls/trees
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				for (int dy = 1; dy <= 2; dy++) {
+					BlockPos check = floorPos.offset(dx, dy, dz);
+					BlockState state = level.getBlockState(check);
+					if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
+						return false;
+					}
+				}
+			}
+		}
+		return canSafelyOccupy(level, new Vec3(floorPos.getX() + 0.5, floorPos.getY() + 1.0, floorPos.getZ() + 0.5));
+	}
+
+	private static boolean isFarFromPlayers(Vec3 candidate, List<Player> players, double minHorizontalDist) {
+		double minSq = minHorizontalDist * minHorizontalDist;
+		for (Player player : players) {
+			double dx = player.getX() - candidate.x;
+			double dz = player.getZ() - candidate.z;
+			if (dx * dx + dz * dz < minSq) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@Nullable
+	private Vec3 findCombatRestSpot(ServerLevel level, Player exposedTarget) {
+		double baseAngle = Math.atan2(this.getZ() - exposedTarget.getZ(), this.getX() - exposedTarget.getX());
+		for (double dist : new double[]{6.5, 8.0, 9.5, 5.0}) {
+			for (int attempt = 0; attempt < 12; attempt++) {
+				double angle = baseAngle + attempt * (Math.PI / 6.0);
+				int tx = Mth.floor(exposedTarget.getX() + Math.cos(angle) * dist);
+				int tz = Mth.floor(exposedTarget.getZ() + Math.sin(angle) * dist);
+				if (!level.isLoaded(new BlockPos(tx, exposedTarget.blockPosition().getY(), tz))) {
+					continue;
+				}
+				int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
+				if (isSafeSolidPerch(level, new BlockPos(tx, surfY - 1, tz))) {
+					return new Vec3(tx + 0.5, surfY, tz + 0.5);
+				}
+			}
+		}
+		return null;
+	}
+
+	private Vec3 steerClearOfBlocks(ServerLevel level, Vec3 desiredVel, double minGroundClearance) {
+		double speed = desiredVel.length();
+		if (speed < 1.0E-4) {
+			return Vec3.ZERO;
+		}
+		Vec3 adjusted = desiredVel;
+		if (minGroundClearance > 0.0
+			&& !level.noCollision(this, this.getBoundingBox().move(0.0, -minGroundClearance, 0.0))
+			&& adjusted.y < 0.05) {
+			adjusted = new Vec3(adjusted.x, Math.max(0.12, adjusted.y), adjusted.z);
+		}
+		Vec3 lookahead = adjusted.normalize().scale(Math.max(1.4, adjusted.length() * 3.0));
+		boolean clearNow = level.noCollision(this, this.getBoundingBox().move(adjusted).inflate(0.25, 0.05, 0.25));
+		boolean clearAhead = level.noCollision(this, this.getBoundingBox().move(lookahead).inflate(0.25, 0.05, 0.25));
+		if (clearNow && clearAhead && !this.horizontalCollision && !this.verticalCollision) {
+			return adjusted;
+		}
+
+		Vec3 dir = adjusted.normalize();
+		Vec3[] candidates = new Vec3[]{
+			new Vec3(dir.x, Math.max(0.65, dir.y + 0.7), dir.z),
+			dir.yRot((float) (Math.PI / 4.0)).add(0.0, 0.35, 0.0),
+			dir.yRot((float) (-Math.PI / 4.0)).add(0.0, 0.35, 0.0),
+			dir.yRot((float) (Math.PI / 2.0)).add(0.0, 0.25, 0.0),
+			dir.yRot((float) (-Math.PI / 2.0)).add(0.0, 0.25, 0.0),
+			new Vec3(0.0, 1.0, 0.0),
+			new Vec3(-dir.x, 0.65, -dir.z)
+		};
+		Vec3 best = null;
+		double bestScore = Double.NEGATIVE_INFINITY;
+		for (Vec3 cand : candidates) {
+			Vec3 vel = cand.normalize().scale(speed);
+			AABB moved = this.getBoundingBox().move(vel.scale(2.0)).inflate(0.2, 0.05, 0.2);
+			AABB immediate = this.getBoundingBox().move(vel).inflate(0.2, 0.05, 0.2);
+			if (level.noCollision(this, immediate) && level.noCollision(this, moved)) {
+				double score = vel.normalize().dot(dir);
+				if (score > bestScore) {
+					bestScore = score;
+					best = vel;
+				}
+			}
+		}
+		if (best != null) {
+			return best;
+		}
+		// Fallback: rise straight up if any headroom exists, otherwise hold still
+		Vec3 up = new Vec3(0.0, speed, 0.0);
+		return level.noCollision(this, this.getBoundingBox().move(up)) ? up : Vec3.ZERO;
+	}
+
+	private void preventBlockEmbedding(ServerLevel level) {
+		this.noPhysics = false;
+		if (level.noCollision(this)) {
+			return;
+		}
+		for (double dy : new double[]{0.5, 1.0, 1.5, 2.0, 2.5, 3.0}) {
+			Vec3 up = new Vec3(this.getX(), this.getY() + dy, this.getZ());
+			if (canSafelyOccupy(level, up)) {
+				this.setPos(up.x, up.y, up.z);
+				this.setDeltaMovement(Vec3.ZERO);
+				return;
+			}
+		}
+		double[] offsets = new double[]{-1.0, 0.0, 1.0, -1.5, 1.5};
+		Vec3 best = null;
+		double bestDistSq = Double.POSITIVE_INFINITY;
+		for (double dx : offsets) {
+			for (double dz : offsets) {
+				if (dx == 0.0 && dz == 0.0) {
+					continue;
+				}
+				Vec3 candidate = new Vec3(this.getX() + dx, this.getY() + 0.5, this.getZ() + dz);
+				if (canSafelyOccupy(level, candidate)) {
+					double dSq = candidate.distanceToSqr(this.position());
+					if (dSq < bestDistSq) {
+						bestDistSq = dSq;
+						best = candidate;
+					}
+				}
+			}
+		}
+		if (best != null) {
+			this.setPos(best.x, best.y, best.z);
+			this.setDeltaMovement(Vec3.ZERO);
+		}
 	}
 
 	@Override
 	public void aiStep() {
 		super.aiStep();
-		if (this.level().isClientSide) {
+		if (this.level().isClientSide || !this.isAlive()) {
 			return;
 		}
 		ServerLevel serverLevel = (ServerLevel) this.level();
 
+		if (this.isEmerging()) {
+			tickLavaEmergence(serverLevel);
+			return;
+		}
+
 		if (this.isRebirthing()) {
 			tickRebirthSequence(serverLevel);
+			preventBlockEmbedding(serverLevel);
 			return;
 		}
 
@@ -379,32 +774,53 @@ public class PhoenixEntity extends Monster {
 		if (this.tickCount % 3 == 0) {
 			serverLevel.sendParticles(
 				this.isReborn() ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
-				this.getX(), this.getY() + (this.isPerched() ? 1.1 : 0.8), this.getZ(),
-				this.isPerched() ? 1 : (this.isReborn() ? 4 : 3),
-				this.isPerched() ? 0.35 : 0.85, 0.45, this.isPerched() ? 0.35 : 0.85, 0.025
+				this.getX(), this.getY() + (this.isSafePerched() || this.isResting() ? 1.1 : 0.8), this.getZ(),
+				this.isSafePerched() || this.isResting() ? 1 : (this.isReborn() ? 4 : 3),
+				this.isSafePerched() || this.isResting() ? 0.35 : 0.85, 0.45, this.isSafePerched() || this.isResting() ? 0.35 : 0.85, 0.025
 			);
 		}
 
 		Player exposedTarget = findExposedTarget(serverLevel);
 
-		// No exposed players (enclosed indoors/underground or nobody within 48 blocks) -> perch out of reach!
+		// No exposed players (enclosed indoors/underground or nobody within 48 blocks) -> perch safely!
 		if (exposedTarget == null) {
-			Player nearestAny = serverLevel.getNearestPlayer(this, 64.0);
+			this.restTarget = null;
+			this.restSeekTicks = 0;
+			this.restTicksRemaining = 0;
+			Player nearestAny = serverLevel.getEntitiesOfClass(
+				Player.class,
+				this.getBoundingBox().inflate(64.0),
+				p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+			).stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
 			tickPerchBehavior(serverLevel, nearestAny);
+			preventBlockEmbedding(serverLevel);
 			return;
 		}
 
-		// Exposed player spotted! Wake up immediately if perched/seeking
-		if (this.isPerched() || this.isSeekingPerch()) {
+		// Exposed player spotted! Wake up immediately if safe-perched/seeking
+		if (this.isSafePerched() || this.isSeekingPerch()) {
 			this.takeOffFromPerch();
 		}
 		this.setTarget(exposedTarget);
 
-		// Rhythmic synthesized wingbeat audio while flying
+		// Periodic combat exhaustion: descend and rest on ground so players can strike freely
+		if (this.isDescendingToRest() || this.isResting()) {
+			tickExhaustedRest(serverLevel, exposedTarget);
+			preventBlockEmbedding(serverLevel);
+			return;
+		}
+
+		// Rhythmic wingbeat audio while flying
 		this.flapSoundCooldown--;
 		if (this.flapSoundCooldown <= 0) {
 			this.playSound(ModSounds.PHOENIX_FLAP, 0.75F, this.isReborn() ? 1.12F : 0.96F);
 			this.flapSoundCooldown = this.isReborn() ? 13 : 16;
+		}
+
+		this.flightStaminaTicks--;
+		if (this.flightStaminaTicks <= 0 && this.activeAttackTicks == 0) {
+			this.triggerExhaustedRest();
+			return;
 		}
 
 		this.orbitAngle += this.isReborn() ? 0.055 : 0.04;
@@ -420,6 +836,7 @@ public class PhoenixEntity extends Monster {
 			if (this.activeAttackTicks == 0) {
 				this.entityData.set(ATTACK_STATE, ATTACK_SOARING);
 			}
+			preventBlockEmbedding(serverLevel);
 			return;
 		}
 
@@ -427,14 +844,19 @@ public class PhoenixEntity extends Monster {
 		double desiredRadius = this.isReborn() ? 9.5 : 11.0;
 		double desiredX = exposedTarget.getX() + Math.cos(this.orbitAngle) * desiredRadius;
 		double desiredZ = exposedTarget.getZ() + Math.sin(this.orbitAngle) * desiredRadius;
-		int groundY = serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(desiredX), Mth.floor(desiredZ));
-		double desiredY = Math.max(exposedTarget.getY() + 6.5, groundY + 6.0) + Math.sin(this.orbitAngle * 2.0) * 1.8;
+		int groundY = serverLevel.isLoaded(BlockPos.containing(desiredX, this.getY(), desiredZ))
+			? serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(desiredX), Mth.floor(desiredZ))
+			: Mth.floor(exposedTarget.getY());
+		double desiredY = Math.min(
+			serverLevel.getMaxBuildHeight() - 4,
+			Math.max(exposedTarget.getY() + 6.5, groundY + 6.0) + Math.sin(this.orbitAngle * 2.0) * 1.8
+		);
 
 		Vec3 toDesired = new Vec3(desiredX - this.getX(), desiredY - this.getY(), desiredZ - this.getZ());
 		double speed = this.isReborn() ? 0.44 : 0.35;
 		if (toDesired.lengthSqr() > 0.25) {
-			Vec3 desiredVel = toDesired.normalize().scale(speed);
-			Vec3 vel = this.getDeltaMovement().lerp(desiredVel, 0.16);
+			Vec3 desiredVel = steerClearOfBlocks(serverLevel, toDesired.normalize().scale(speed), 1.2);
+			Vec3 vel = this.getDeltaMovement().lerp(desiredVel, 0.22);
 			this.setDeltaMovement(vel);
 			faceDirection(vel);
 			// Smooth wing bank roll into the turn
@@ -459,6 +881,161 @@ public class PhoenixEntity extends Monster {
 				this.attackCooldown = this.isReborn() ? 70 : 95;
 			}
 		}
+		preventBlockEmbedding(serverLevel);
+	}
+
+	private static double smoothstep(double t) {
+		double clamped = Mth.clamp(t, 0.0, 1.0);
+		return clamped * clamped * (3.0 - 2.0 * clamped);
+	}
+
+	private void tickLavaEmergence(ServerLevel level) {
+		int t = this.getEmergeTicks() + 1;
+		this.entityData.set(EMERGE_TICKS, t);
+		this.setInvulnerable(true);
+		this.noPhysics = true;
+		this.setDeltaMovement(Vec3.ZERO);
+		this.bossEvent.setProgress(Math.min(1.0F, t / (float) FireMechanics.PHOENIX_EMERGE_DURATION_TICKS));
+
+		if (t <= 25) {
+			double y = Mth.lerp(smoothstep(t / 25.0), this.emergeBaseY - 1.35, this.emergeBaseY - 0.70);
+			this.setPos(this.emergeBaseX, y, this.emergeBaseZ);
+			if (t % 3 == 0) {
+				level.sendParticles(ParticleTypes.LAVA, this.emergeBaseX, this.emergeBaseY + 0.15, this.emergeBaseZ, 3, 0.55, 0.15, 0.55, 0.04);
+			}
+		} else if (t <= 55) {
+			double y = Mth.lerp(smoothstep((t - 25.0) / 30.0), this.emergeBaseY - 0.70, this.emergeBaseY + 0.20);
+			this.setPos(this.emergeBaseX, y, this.emergeBaseZ);
+			if (t == 30) {
+				this.playSound(ModSounds.PHOENIX_AMBIENT, 1.2F, 0.95F);
+			}
+			if (t % 2 == 0) {
+				level.sendParticles(ParticleTypes.FLAME, this.emergeBaseX, this.emergeBaseY + 0.35, this.emergeBaseZ, 4, 0.75, 0.25, 0.75, 0.05);
+				level.sendParticles(ParticleTypes.LAVA, this.emergeBaseX, this.emergeBaseY + 0.2, this.emergeBaseZ, 2, 0.65, 0.2, 0.65, 0.04);
+			}
+		} else if (t <= 80) {
+			double bob = Math.sin((t - 55) * 0.22) * 0.06;
+			double targetY = this.emergeBaseY + 0.20 + bob;
+			if (level.noCollision(this, this.getDimensions(Pose.STANDING).makeBoundingBox(this.emergeBaseX, targetY, this.emergeBaseZ))) {
+				this.setPos(this.emergeBaseX, targetY, this.emergeBaseZ);
+			} else {
+				double safeY = Math.min(targetY, this.getY());
+				this.setPos(this.emergeBaseX, safeY, this.emergeBaseZ);
+			}
+			if (t % 3 == 0) {
+				double angle = t * 0.45;
+				level.sendParticles(ParticleTypes.FLAME, this.emergeBaseX + Math.cos(angle) * 1.1, this.emergeBaseY + 0.5, this.emergeBaseZ + Math.sin(angle) * 1.1, 2, 0.12, 0.2, 0.12, 0.03);
+			}
+		} else if (t < FireMechanics.PHOENIX_EMERGE_DURATION_TICKS) {
+			if (t == 81) {
+				this.playSound(ModSounds.PHOENIX_SCREECH, 1.7F, 1.0F);
+				this.playSound(ModSounds.PHOENIX_FLAP, 1.2F, 0.9F);
+				level.sendParticles(ParticleTypes.FLAME, this.emergeBaseX, this.emergeBaseY + 0.6, this.emergeBaseZ, 36, 1.3, 0.9, 1.3, 0.12);
+				level.sendParticles(ParticleTypes.END_ROD, this.emergeBaseX, this.emergeBaseY + 0.8, this.emergeBaseZ, 24, 1.2, 0.9, 1.2, 0.1);
+			} else if (t == 92) {
+				this.playSound(ModSounds.PHOENIX_FLAP, 1.0F, 1.05F);
+			}
+			double targetY = Mth.lerp(smoothstep((t - 80.0) / 20.0), this.emergeBaseY + 0.20, this.emergeBaseY + 3.0);
+			if (level.noCollision(this, this.getDimensions(Pose.STANDING).makeBoundingBox(this.emergeBaseX, targetY, this.emergeBaseZ))) {
+				this.setPos(this.emergeBaseX, targetY, this.emergeBaseZ);
+			} else {
+				double highestSafeY = this.getY();
+				double step = 0.25;
+				for (double cy = this.getY() + step; cy <= targetY; cy += step) {
+					if (level.noCollision(this, this.getDimensions(Pose.STANDING).makeBoundingBox(this.emergeBaseX, cy, this.emergeBaseZ))) {
+						highestSafeY = cy;
+					} else {
+						break;
+					}
+				}
+				this.setPos(this.emergeBaseX, highestSafeY, this.emergeBaseZ);
+			}
+		} else {
+			completeLavaEmergence();
+		}
+	}
+
+	private void tickExhaustedRest(ServerLevel level, Player exposedTarget) {
+		this.activeAttackTicks = 0;
+		this.entityData.set(BANK_ANGLE, 0.0F);
+
+		if (this.isDescendingToRest()) {
+			if (this.restTarget == null) {
+				this.restTarget = findCombatRestSpot(level, exposedTarget);
+				this.restSeekTicks = 0;
+				if (this.restTarget == null) {
+					this.entityData.set(ATTACK_STATE, ATTACK_SOARING);
+					this.flightStaminaTicks = 120;
+					return;
+				}
+			}
+			this.restSeekTicks++;
+			Vec3 toSpot = this.restTarget.subtract(this.position());
+			boolean arrivedAtTarget = toSpot.lengthSqr() <= 1.44
+				&& canSafelyOccupy(level, this.restTarget)
+				&& hasClearLineOfFlight(level, this.position(), this.restTarget);
+			boolean landedSafely = this.onGround() && canSafelyOccupy(level, this.position());
+			if (arrivedAtTarget || landedSafely) {
+				if (arrivedAtTarget && !this.onGround()) {
+					this.setPos(this.restTarget.x, this.restTarget.y, this.restTarget.z);
+				}
+				this.setDeltaMovement(Vec3.ZERO);
+				this.entityData.set(ATTACK_STATE, ATTACK_RESTING);
+				this.restTicksRemaining = FireMechanics.PHOENIX_REST_DURATION_TICKS;
+				this.damageTakenDuringRest = 0.0F;
+				this.playSound(ModSounds.PHOENIX_FLAP, 0.8F, 0.8F);
+			} else if (this.restSeekTicks == 80) {
+				Vec3 retry = findCombatRestSpot(level, exposedTarget);
+				if (retry != null) {
+					this.restTarget = retry;
+				}
+			} else if (this.restSeekTicks > 130) {
+				this.entityData.set(ATTACK_STATE, ATTACK_SOARING);
+				this.flightStaminaTicks = 100;
+				this.restTarget = null;
+				this.restSeekTicks = 0;
+			} else {
+				double minGround = toSpot.lengthSqr() <= 16.0 ? 0.0 : 0.6;
+				Vec3 vel = steerClearOfBlocks(level, toSpot.normalize().scale(0.32), minGround);
+				this.setDeltaMovement(this.getDeltaMovement().lerp(vel, 0.25));
+				faceDirection(vel);
+				if (this.tickCount % 6 == 0) {
+					level.sendParticles(ParticleTypes.ASH, this.getX(), this.getY() + 0.6, this.getZ(), 2, 0.4, 0.2, 0.4, 0.02);
+				}
+			}
+			return;
+		}
+
+		// Grounded resting state: wake immediately if blocks are placed overlapping us
+		if (!level.noCollision(this)) {
+			this.entityData.set(ATTACK_STATE, ATTACK_SOARING);
+			this.flightStaminaTicks = 100;
+			this.restTarget = null;
+			this.restSeekTicks = 0;
+			this.restTicksRemaining = 0;
+			this.damageTakenDuringRest = 0.0F;
+			preventBlockEmbedding(level);
+			return;
+		}
+		this.setDeltaMovement(0.0, this.onGround() ? 0.0 : -0.15, 0.0);
+		faceDirection(exposedTarget.position().subtract(this.position()));
+		if (this.tickCount % 8 == 0) {
+			level.sendParticles(ParticleTypes.ASH, this.getX(), this.getY() + 0.5, this.getZ(), 3, 0.45, 0.25, 0.45, 0.02);
+		}
+		this.restTicksRemaining--;
+		if (this.restTicksRemaining <= 0 || this.damageTakenDuringRest >= FireMechanics.PHOENIX_REST_WAKE_DAMAGE_THRESHOLD) {
+			this.entityData.set(ATTACK_STATE, ATTACK_SOARING);
+			this.flightStaminaTicks = this.isReborn()
+				? FireMechanics.PHOENIX_REBORN_FLIGHT_STAMINA_TICKS
+				: FireMechanics.PHOENIX_FLIGHT_STAMINA_TICKS;
+			this.restTarget = null;
+			this.restSeekTicks = 0;
+			this.restTicksRemaining = 0;
+			this.damageTakenDuringRest = 0.0F;
+			this.setDeltaMovement(0.0, 0.55, 0.0);
+			this.playSound(ModSounds.PHOENIX_SCREECH, 1.25F, this.isReborn() ? 0.92F : 1.02F);
+			this.playSound(ModSounds.PHOENIX_FLAP, 0.95F, 1.0F);
+		}
 	}
 
 	private void tickPerchBehavior(ServerLevel level, @Nullable Player nearestAny) {
@@ -468,10 +1045,38 @@ public class PhoenixEntity extends Monster {
 
 		if (this.perchTarget == null) {
 			this.perchTarget = findUnreachablePerch(level, nearestAny);
+			this.perchSeekTicks = 0;
 			this.entityData.set(ATTACK_STATE, ATTACK_SEEKING_PERCH);
 		}
 
-		if (this.isPerched()) {
+		if (this.isSafePerched()) {
+			if (this.tickCount % 10 == 0 && !canSafelyOccupy(level, this.position())) {
+				this.takeOffFromPerch();
+				return;
+			}
+			// If even an enclosed Survival player gets close to our perch, relocate away so we can't be cheesed!
+			List<Player> closePlayers = level.getEntitiesOfClass(
+				Player.class,
+				this.getBoundingBox().inflate(12.0),
+				p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+			);
+			boolean tooClose = false;
+			for (Player cp : closePlayers) {
+				double dx = cp.getX() - this.getX();
+				double dz = cp.getZ() - this.getZ();
+				if (dx * dx + dz * dz < 144.0) {
+					tooClose = true;
+					break;
+				}
+			}
+			if (tooClose) {
+				this.perchTarget = null;
+				this.perchSeekTicks = 0;
+				this.entityData.set(ATTACK_STATE, ATTACK_SEEKING_PERCH);
+				this.setDeltaMovement(0.0, 0.4, 0.0);
+				this.playSound(ModSounds.PHOENIX_FLAP, 0.85F, 1.05F);
+				return;
+			}
 			this.setDeltaMovement(Vec3.ZERO);
 			if (nearestAny != null) {
 				faceDirection(nearestAny.position().subtract(this.position()));
@@ -479,16 +1084,31 @@ public class PhoenixEntity extends Monster {
 			return;
 		}
 
-		// Glide smoothly toward the unreachable perch
+		this.perchSeekTicks++;
+		if (this.perchSeekTicks > 120) {
+			Vec3 sky = findClearSkyPosAbove(level, this.position(), 6.0);
+			if (canSafelyOccupy(level, sky) && hasClearLineOfFlight(level, this.position(), sky)) {
+				this.perchTarget = sky;
+			} else {
+				this.perchTarget = findUnreachablePerch(level, nearestAny);
+			}
+			this.perchSeekTicks = 0;
+		}
+
+		// Glide smoothly toward the unreachable perch without clipping through walls
 		Vec3 toPerch = this.perchTarget.subtract(this.position());
-		if (toPerch.lengthSqr() <= 2.25) {
+		if (toPerch.lengthSqr() <= 1.21
+			&& canSafelyOccupy(level, this.perchTarget)
+			&& hasClearLineOfFlight(level, this.position(), this.perchTarget)) {
 			this.setPos(this.perchTarget.x, this.perchTarget.y, this.perchTarget.z);
 			this.setDeltaMovement(Vec3.ZERO);
+			this.perchSeekTicks = 0;
 			this.entityData.set(ATTACK_STATE, ATTACK_PERCHED);
 			this.playSound(ModSounds.PHOENIX_FLAP, 0.7F, 0.85F);
 		} else {
-			Vec3 vel = toPerch.normalize().scale(0.38);
-			this.setDeltaMovement(this.getDeltaMovement().lerp(vel, 0.2));
+			double minGround = toPerch.lengthSqr() <= 16.0 ? 0.0 : 0.8;
+			Vec3 vel = steerClearOfBlocks(level, toPerch.normalize().scale(0.38), minGround);
+			this.setDeltaMovement(this.getDeltaMovement().lerp(vel, 0.25));
 			faceDirection(vel);
 			this.flapSoundCooldown--;
 			if (this.flapSoundCooldown <= 0) {
@@ -503,7 +1123,11 @@ public class PhoenixEntity extends Monster {
 		this.entityData.set(REBIRTH_TICKS, t);
 
 		if (t < 35) {
-			this.setDeltaMovement(0.0, -0.02, 0.0);
+			if (!this.onGround() && level.noCollision(this, this.getBoundingBox().move(0.0, -0.1, 0.0))) {
+				this.setDeltaMovement(0.0, -0.02, 0.0);
+			} else {
+				this.setDeltaMovement(Vec3.ZERO);
+			}
 			this.bossEvent.setProgress(0.0F);
 			for (int i = 0; i < 6; i++) {
 				double angle = (t * 0.45) + (i * Math.PI / 3.0);
@@ -512,7 +1136,11 @@ public class PhoenixEntity extends Monster {
 				level.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX() + Math.cos(angle) * r, this.getY() + 0.9, this.getZ() + Math.sin(angle) * r, 1, 0.05, 0.1, 0.05, 0.01);
 			}
 		} else if (t < 60) {
-			this.setDeltaMovement(0.0, 0.04, 0.0);
+			if (level.noCollision(this, this.getBoundingBox().move(0.0, 0.2, 0.0))) {
+				this.setDeltaMovement(0.0, 0.04, 0.0);
+			} else {
+				this.setDeltaMovement(Vec3.ZERO);
+			}
 			float progress = (t - 35.0F) / 25.0F;
 			this.bossEvent.setProgress(progress);
 			this.setHealth(Math.max(1.0F, progress * this.getMaxHealth()));
@@ -526,7 +1154,11 @@ public class PhoenixEntity extends Monster {
 				level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX() - Math.cos(angle) * r, this.getY() + 0.8, this.getZ() - Math.sin(angle) * r, 1, 0.05, 0.05, 0.05, 0.03);
 			}
 		} else if (t == 60) {
-			this.setDeltaMovement(0.0, 0.35, 0.0);
+			if (level.noCollision(this, this.getBoundingBox().move(0.0, 0.4, 0.0))) {
+				this.setDeltaMovement(0.0, 0.35, 0.0);
+			} else {
+				this.setDeltaMovement(Vec3.ZERO);
+			}
 			this.playSound(ModSounds.PHOENIX_REBIRTH_BURST, 1.7F, 1.0F);
 			level.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 1.0, this.getZ(), 80, 2.5, 2.0, 2.5, 0.18);
 			level.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0, this.getZ(), 45, 2.2, 1.8, 2.2, 0.14);
@@ -534,7 +1166,11 @@ public class PhoenixEntity extends Monster {
 			ModNetworking.sendPhoenixRebirthNearby(level, this.getX(), this.getY() + 1.0, this.getZ(), 1, 64.0);
 
 			Vec3 origin = this.position();
-			List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(9.0), e -> e != this && !(e instanceof ArmorStand) && e.isAlive());
+			List<LivingEntity> nearby = level.getEntitiesOfClass(
+				LivingEntity.class,
+				this.getBoundingBox().inflate(9.0),
+				e -> e != this && !this.isAlliedTo(e) && CombatSafety.isValidMobTarget(e)
+			);
 			for (LivingEntity e : nearby) {
 				Vec3 push = FireMechanics.computeRadialKnockback(origin, e.position(), 1.35);
 				e.push(push.x, 0.55, push.z);
@@ -552,20 +1188,26 @@ public class PhoenixEntity extends Monster {
 	}
 
 	private void faceDirection(Vec3 dir) {
+		faceDirection(dir, 18.0F);
+	}
+
+	private void faceDirection(Vec3 dir, float maxTurnDeg) {
 		if (dir.x * dir.x + dir.z * dir.z < 1.0E-4) {
 			return;
 		}
-		float yaw = (float) (Mth.atan2(dir.z, dir.x) * (180.0 / Math.PI)) - 90.0F;
-		this.setYRot(yaw);
-		this.yBodyRot = yaw;
-		this.yHeadRot = yaw;
+		float targetYaw = (float) (Mth.atan2(dir.z, dir.x) * (180.0 / Math.PI)) - 90.0F;
+		float smoothed = Mth.approachDegrees(this.getYRot(), targetYaw, maxTurnDeg);
+		this.setYRot(smoothed);
+		this.yBodyRot = smoothed;
+		this.yHeadRot = smoothed;
 	}
 
 	private void fireSolarFeatherBarrage(ServerLevel level, LivingEntity target) {
 		this.entityData.set(ATTACK_STATE, ATTACK_FEATHER_BARRAGE);
 		this.activeAttackTicks = 14;
 		Vec3 start = this.getEyePosition();
-		Vec3 baseDir = target.getBoundingBox().getCenter().subtract(start).normalize();
+		Vec3 diff = target.getBoundingBox().getCenter().subtract(start);
+		Vec3 baseDir = diff.lengthSqr() < 1.0E-4 ? this.getLookAngle() : diff.normalize();
 		int count = this.isReborn() ? 5 : 3;
 		int half = count / 2;
 
@@ -579,17 +1221,25 @@ public class PhoenixEntity extends Monster {
 	}
 
 	private void tickDiveBomb(ServerLevel level, LivingEntity target) {
-		Vec3 dir = target.position().add(0.0, 0.6, 0.0).subtract(this.position());
+		Vec3 dir = target.position().add(0.0, 1.2, 0.0).subtract(this.position());
 		double dist = dir.length();
-		if (dist > 2.2 && this.activeAttackTicks > 1) {
-			Vec3 diveVel = dir.normalize().scale(this.isReborn() ? 0.95 : 0.78);
+		Vec3 diveVel = dist > 1.0E-4 ? dir.normalize().scale(this.isReborn() ? 0.95 : 0.78) : Vec3.ZERO;
+		boolean blocked = this.horizontalCollision
+			|| this.verticalCollision
+			|| this.onGround()
+			|| !level.noCollision(this, this.getBoundingBox().move(diveVel));
+		if (dist > 2.2 && this.activeAttackTicks > 1 && !blocked) {
 			this.setDeltaMovement(diveVel);
-			faceDirection(diveVel);
+			faceDirection(diveVel, 28.0F);
 			level.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.5, this.getZ(), 5, 0.5, 0.3, 0.5, 0.05);
 		} else {
 			double radius = 7.0;
 			AABB box = this.getBoundingBox().inflate(radius, 3.0, radius);
-			List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, box, e -> e != this && !(e instanceof ArmorStand) && e.isAlive());
+			List<LivingEntity> victims = level.getEntitiesOfClass(
+				LivingEntity.class,
+				box,
+				e -> e != this && !this.isAlliedTo(e) && CombatSafety.isValidMobTarget(e)
+			);
 			for (LivingEntity e : victims) {
 				if (e.position().distanceToSqr(this.position()) <= radius * radius) {
 					e.hurt(level.damageSources().mobAttack(this), this.isReborn() ? 14.0F : 11.0F);
@@ -605,7 +1255,7 @@ public class PhoenixEntity extends Monster {
 				level.sendParticles(ParticleTypes.FLAME, this.getX() + Math.cos(angle) * 3.8, this.getY() + 0.5, this.getZ() + Math.sin(angle) * 3.8, 2, 0.15, 0.15, 0.15, 0.12);
 			}
 			// Pull straight back up into the sky after dive-bomb shockwave
-			this.setDeltaMovement(0.0, 0.65, 0.0);
+			this.setDeltaMovement(steerClearOfBlocks(level, new Vec3(0.0, 0.65, 0.0), 0.0));
 			this.activeAttackTicks = 0;
 			this.entityData.set(ATTACK_STATE, ATTACK_SOARING);
 		}
@@ -613,9 +1263,10 @@ public class PhoenixEntity extends Monster {
 
 	private void tickCyclone(ServerLevel level) {
 		this.orbitAngle += 0.25;
-		Vec3 cycloneVel = new Vec3(Math.cos(this.orbitAngle) * 0.45, 0.12, Math.sin(this.orbitAngle) * 0.45);
+		Vec3 rawVel = new Vec3(Math.cos(this.orbitAngle) * 0.45, 0.12, Math.sin(this.orbitAngle) * 0.45);
+		Vec3 cycloneVel = steerClearOfBlocks(level, rawVel, 1.4);
 		this.setDeltaMovement(cycloneVel);
-		faceDirection(cycloneVel);
+		faceDirection(cycloneVel, 24.0F);
 		double radius = 6.5;
 		for (int i = 0; i < 8; i++) {
 			double a = this.orbitAngle + i * (Math.PI / 4.0);
@@ -626,7 +1277,11 @@ public class PhoenixEntity extends Monster {
 			);
 		}
 		if (this.activeAttackTicks % 8 == 0) {
-			List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(radius, 4.0, radius), e -> e != this && !(e instanceof ArmorStand) && e.isAlive());
+			List<LivingEntity> victims = level.getEntitiesOfClass(
+				LivingEntity.class,
+				this.getBoundingBox().inflate(radius, 4.0, radius),
+				e -> e != this && !this.isAlliedTo(e) && CombatSafety.isValidMobTarget(e)
+			);
 			for (LivingEntity e : victims) {
 				e.igniteForSeconds(4.0F);
 				e.hurt(level.damageSources().onFire(), this.isReborn() ? 5.5F : 4.0F);
@@ -640,6 +1295,11 @@ public class PhoenixEntity extends Monster {
 		tag.putBoolean("HasReborn", this.hasReborn);
 		tag.putInt("PhaseState", this.getPhaseState());
 		tag.putInt("RebirthTicks", this.getRebirthTicks());
+		tag.putInt("EmergeTicks", this.getEmergeTicks());
+		tag.putDouble("EmergeBaseX", this.emergeBaseX);
+		tag.putDouble("EmergeBaseY", this.emergeBaseY);
+		tag.putDouble("EmergeBaseZ", this.emergeBaseZ);
+		tag.putInt("FlightStaminaTicks", this.flightStaminaTicks);
 	}
 
 	@Override
@@ -649,13 +1309,49 @@ public class PhoenixEntity extends Monster {
 		int phase = tag.getInt("PhaseState");
 		this.entityData.set(PHASE_STATE, phase);
 		this.entityData.set(REBIRTH_TICKS, tag.getInt("RebirthTicks"));
-		if (phase == PHASE_REBORN || this.hasReborn) {
-			this.bossEvent.setColor(BossEvent.BossBarColor.PURPLE);
-			this.bossEvent.setName(Component.translatable("entity.embercraft.phoenix.reborn"));
-			this.setInvulnerable(false);
-		} else if (phase == PHASE_REBIRTHING) {
-			this.setInvulnerable(true);
+		this.entityData.set(EMERGE_TICKS, tag.getInt("EmergeTicks"));
+		this.emergeBaseX = tag.getDouble("EmergeBaseX");
+		this.emergeBaseY = tag.getDouble("EmergeBaseY");
+		this.emergeBaseZ = tag.getDouble("EmergeBaseZ");
+		if (tag.contains("FlightStaminaTicks")) {
+			this.flightStaminaTicks = Math.max(0, tag.getInt("FlightStaminaTicks"));
 		}
+		if (phase == PHASE_REBORN || this.hasReborn) {
+			this.hasReborn = true;
+			this.entityData.set(PHASE_STATE, PHASE_REBORN);
+			this.bossEvent.setColor(BossEvent.BossBarColor.PURPLE);
+			if (!this.hasCustomName()) {
+				this.bossEvent.setName(Component.translatable("entity.embercraft.phoenix.reborn"));
+			}
+			var dmgAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
+			if (dmgAttr != null) {
+				dmgAttr.setBaseValue(16.0);
+			}
+			var spdAttr = this.getAttribute(Attributes.FLYING_SPEED);
+			if (spdAttr != null) {
+				spdAttr.setBaseValue(0.68);
+			}
+			this.noPhysics = false;
+			this.setInvulnerable(false);
+		} else if (phase == PHASE_EMERGING) {
+			if (this.emergeBaseX == 0.0 && this.emergeBaseY == 0.0 && this.emergeBaseZ == 0.0) {
+				this.emergeBaseX = this.getX();
+				this.emergeBaseY = this.getY();
+				this.emergeBaseZ = this.getZ();
+			}
+			this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+			this.noPhysics = true;
+			this.setInvulnerable(true);
+		} else if (phase == PHASE_REBIRTHING) {
+			this.bossEvent.setColor(BossEvent.BossBarColor.WHITE);
+			this.noPhysics = false;
+			this.setInvulnerable(true);
+		} else {
+			this.bossEvent.setColor(BossEvent.BossBarColor.YELLOW);
+			this.noPhysics = false;
+			this.setInvulnerable(false);
+		}
+		this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
 	}
 
 	@Override

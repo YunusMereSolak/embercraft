@@ -37,7 +37,7 @@ public class FlameCharmItem extends Item {
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		if (player.getCooldowns().isOnCooldown(this)) {
+		if (player.isSpectator() || player.getCooldowns().isOnCooldown(this)) {
 			return InteractionResultHolder.pass(stack);
 		}
 

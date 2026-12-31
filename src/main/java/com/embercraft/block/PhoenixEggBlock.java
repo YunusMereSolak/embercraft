@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
@@ -144,7 +145,15 @@ public class PhoenixEggBlock extends Block {
 			for (int dy = 0; dy <= 1; dy++) {
 				for (int dz = 0; dz <= 1; dz++) {
 					BlockPos target = origin.offset(dx, dy, dz);
-					if (!level.isInWorldBounds(target) || !level.getBlockState(target).canBeReplaced(context)) {
+					BlockState partState = this.defaultBlockState()
+						.setValue(PART_X, dx)
+						.setValue(PART_Y, dy)
+						.setValue(PART_Z, dz);
+					if (!level.isInWorldBounds(target)
+						|| !level.getWorldBorder().isWithinBounds(target)
+						|| (context.getPlayer() != null && !level.mayInteract(context.getPlayer(), target))
+						|| !level.getBlockState(target).canBeReplaced(context)
+						|| !level.isUnobstructed(partState, target, CollisionContext.empty())) {
 						return null;
 					}
 				}
@@ -163,10 +172,16 @@ public class PhoenixEggBlock extends Block {
 
 	@Override
 	public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-		if (!level.isClientSide) {
+		if (!level.isClientSide && state.is(ModBlocks.PHOENIX_EGG)) {
 			BlockPos origin = getOrigin(pos, state);
 			boolean isOrigin = pos.equals(origin);
-			if (!player.getAbilities().instabuild && !isOrigin) {
+			BlockState originState = level.getBlockState(origin);
+			boolean originIntact = originState.is(ModBlocks.PHOENIX_EGG)
+				&& originState.getValue(PART_X) == 0
+				&& originState.getValue(PART_Y) == 0
+				&& originState.getValue(PART_Z) == 0;
+			if (!player.getAbilities().instabuild && !isOrigin && originIntact
+				&& level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) {
 				// Origin won't invoke its loot table when removed via UPDATE_SUPPRESS_DROPS, so drop 1 egg explicitly.
 				popResource(level, origin, new ItemStack(ModBlocks.PHOENIX_EGG.asItem()));
 			}
@@ -191,12 +206,18 @@ public class PhoenixEggBlock extends Block {
 				for (int dy = 0; dy <= 1; dy++) {
 					for (int dz = 0; dz <= 1; dz++) {
 						BlockPos partPos = origin.offset(dx, dy, dz);
-						if (!partPos.equals(exclude) && level.getBlockState(partPos).is(ModBlocks.PHOENIX_EGG)) {
-							level.setBlock(
-								partPos,
-								Blocks.AIR.defaultBlockState(),
-								Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS
-							);
+						if (!partPos.equals(exclude)) {
+							BlockState partState = level.getBlockState(partPos);
+							if (partState.is(ModBlocks.PHOENIX_EGG)
+								&& partState.getValue(PART_X) == dx
+								&& partState.getValue(PART_Y) == dy
+								&& partState.getValue(PART_Z) == dz) {
+								level.setBlock(
+									partPos,
+									Blocks.AIR.defaultBlockState(),
+									Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS
+								);
+							}
 						}
 					}
 				}

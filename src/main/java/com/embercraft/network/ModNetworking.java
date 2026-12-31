@@ -20,14 +20,17 @@ public final class ModNetworking {
 	}
 
 	public static void sendCharmRescue(ServerPlayer player, boolean eternal) {
-		ServerPlayNetworking.send(player, new CharmRescuePayload(eternal));
+		if (ServerPlayNetworking.canSend(player, CharmRescuePayload.TYPE)) {
+			ServerPlayNetworking.send(player, new CharmRescuePayload(eternal));
+		}
 	}
 
 	public static void sendPhoenixRebirthNearby(ServerLevel level, double x, double y, double z, int stage, double radius) {
 		double rSq = radius * radius;
 		PhoenixRebirthPayload payload = new PhoenixRebirthPayload(x, y, z, stage);
 		for (ServerPlayer player : level.players()) {
-			if (player.distanceToSqr(x, y, z) <= rSq) {
+			if (ServerPlayNetworking.canSend(player, PhoenixRebirthPayload.TYPE)
+				&& player.distanceToSqr(x, y, z) <= rSq) {
 				ServerPlayNetworking.send(player, payload);
 			}
 		}

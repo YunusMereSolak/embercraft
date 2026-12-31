@@ -1,6 +1,7 @@
 package com.embercraft.event;
 
 import com.embercraft.item.ModItems;
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -15,7 +16,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
 
 public final class EmberArmorHandler {
@@ -23,8 +23,6 @@ public final class EmberArmorHandler {
 		EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
 	};
 	private static final ThreadLocal<Boolean> REDUCING_FIRE_DAMAGE = ThreadLocal.withInitial(() -> false);
-
-	private static int tickCounter;
 
 	private EmberArmorHandler() {
 	}
@@ -65,7 +63,11 @@ public final class EmberArmorHandler {
 	 * and avoids healing Absorption hearts back as real HP.
 	 */
 	private static boolean onAllowDamage(LivingEntity victim, DamageSource source, float amount) {
-		if (REDUCING_FIRE_DAMAGE.get() || amount <= 0.0F || !source.is(DamageTypeTags.IS_FIRE)) {
+		if (REDUCING_FIRE_DAMAGE.get() || amount <= 0.0F
+			|| !source.is(DamageTypeTags.IS_FIRE)
+			|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+			|| !victim.isAlive() || victim.fireImmune()
+			|| victim.hasEffect(MobEffects.FIRE_RESISTANCE) || victim.isInvulnerableTo(source)) {
 			return true;
 		}
 		int pieces = countEmberArmorPieces(victim);
@@ -89,8 +91,7 @@ public final class EmberArmorHandler {
 		if (hasFullEmberArmor(victim)
 			&& !source.is(DamageTypeTags.IS_PROJECTILE)
 			&& source.getEntity() instanceof LivingEntity attacker
-			&& !(attacker instanceof ArmorStand)
-			&& attacker != victim) {
+			&& CombatSafety.canHarmTarget(victim, attacker)) {
 			attacker.igniteForSeconds(3.0F);
 			if (victim.level() instanceof ServerLevel serverLevel) {
 				serverLevel.sendParticles(
@@ -109,12 +110,11 @@ public final class EmberArmorHandler {
 	}
 
 	private static void onServerTick(MinecraftServer server) {
-		tickCounter++;
-		if (tickCounter % 10 != 0) {
+		if (server.getTickCount() % 10 != 0) {
 			return;
 		}
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			if (hasFullEmberArmor(player) && player.isInLava()) {
+			if (!player.isSpectator() && !player.getAbilities().flying && hasFullEmberArmor(player) && player.isInLava()) {
 				player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 30, 0, true, false, true));
 				Vec3 motion = player.getDeltaMovement();
 				if (motion.horizontalDistanceSqr() > 0.001 && motion.horizontalDistanceSqr() < 0.16) {

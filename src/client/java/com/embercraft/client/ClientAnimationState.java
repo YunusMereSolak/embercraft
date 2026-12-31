@@ -59,11 +59,21 @@ public final class ClientAnimationState {
 	}
 
 	public static void tick() {
+		if (Minecraft.getInstance().isPaused()) {
+			return;
+		}
 		if (charmRescueTicks > 0) {
 			charmRescueTicks--;
 		}
 		if (phoenixFlashTicks > 0) {
 			phoenixFlashTicks--;
 		}
+	}
+
+	public static void reset() {
+		charmRescueTicks = 0;
+		charmRescueEternal = false;
+		phoenixFlashTicks = 0;
+		phoenixFlashStage = 0;
 	}
 }

@@ -21,7 +21,9 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,7 +31,7 @@ import java.util.UUID;
  * Captures hit face in BEFORE while the block is still solid so 3x3 plane orientation is always accurate.
  */
 public final class CinderHammerMiningHandler {
-	private static final ThreadLocal<Boolean> MINING_AREA = ThreadLocal.withInitial(() -> false);
+	private static final Set<UUID> MINING_PLAYERS = new HashSet<>();
 	private static final Map<UUID, Direction> LAST_HIT_FACE = new HashMap<>();
 
 	private CinderHammerMiningHandler() {
@@ -37,22 +39,42 @@ public final class CinderHammerMiningHandler {
 
 	public static void register() {
 		PlayerBlockBreakEvents.BEFORE.register(CinderHammerMiningHandler::onBeforeBlockBreak);
+		PlayerBlockBreakEvents.CANCELED.register(CinderHammerMiningHandler::onCanceledBlockBreak);
 		PlayerBlockBreakEvents.AFTER.register(CinderHammerMiningHandler::onAfterBlockBreak);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> LAST_HIT_FACE.remove(handler.player.getUUID()));
-		ServerLifecycleEvents.SERVER_STOPPING.register(server -> LAST_HIT_FACE.clear());
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			UUID id = handler.player.getUUID();
+			LAST_HIT_FACE.remove(id);
+			MINING_PLAYERS.remove(id);
+		});
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			LAST_HIT_FACE.clear();
+			MINING_PLAYERS.clear();
+		});
 	}
 
 	private static boolean onBeforeBlockBreak(Level level, Player player, BlockPos pos, BlockState state, BlockEntity blockEntity) {
-		if (!level.isClientSide && !MINING_AREA.get() && !player.isCreative() && !player.isShiftKeyDown()
-			&& player.getMainHandItem().is(ModItems.CINDER_HAMMER)) {
-			HitResult hit = player.pick(player.blockInteractionRange() + 1.0, 1.0F, false);
-			if (hit instanceof BlockHitResult blockHit && blockHit.getType() == HitResult.Type.BLOCK) {
-				LAST_HIT_FACE.put(player.getUUID(), blockHit.getDirection());
-			} else {
-				LAST_HIT_FACE.put(player.getUUID(), fallbackFaceFromLook(player.getLookAngle()));
-			}
+		if (level.isClientSide || MINING_PLAYERS.contains(player.getUUID())) {
+			return true;
+		}
+		if (player.isCreative() || player.isSpectator() || player.isShiftKeyDown()
+			|| !player.getMainHandItem().is(ModItems.CINDER_HAMMER)) {
+			LAST_HIT_FACE.remove(player.getUUID());
+			return true;
+		}
+		HitResult hit = player.pick(player.blockInteractionRange() + 1.0, 1.0F, false);
+		if (hit instanceof BlockHitResult blockHit && blockHit.getType() == HitResult.Type.BLOCK
+			&& blockHit.getBlockPos().equals(pos)) {
+			LAST_HIT_FACE.put(player.getUUID(), blockHit.getDirection());
+		} else {
+			LAST_HIT_FACE.put(player.getUUID(), fallbackFaceFromLook(player.getLookAngle()));
 		}
 		return true;
+	}
+
+	private static void onCanceledBlockBreak(Level level, Player player, BlockPos pos, BlockState state, BlockEntity blockEntity) {
+		if (!level.isClientSide) {
+			LAST_HIT_FACE.remove(player.getUUID());
+		}
 	}
 
 	private static Direction fallbackFaceFromLook(Vec3 look) {
@@ -66,31 +88,32 @@ public final class CinderHammerMiningHandler {
 		if (level.isClientSide || !(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer serverPlayer)) {
 			return;
 		}
-		if (MINING_AREA.get() || player.isCreative() || player.isShiftKeyDown()) {
+		UUID playerId = player.getUUID();
+		if (MINING_PLAYERS.contains(playerId) || player.isCreative() || player.isSpectator() || player.isShiftKeyDown()) {
 			return;
 		}
 		ItemStack tool = player.getMainHandItem();
 		if (!tool.is(ModItems.CINDER_HAMMER)) {
-			LAST_HIT_FACE.remove(player.getUUID());
+			LAST_HIT_FACE.remove(playerId);
 			return;
 		}
 		if (!state.is(BlockTags.MINEABLE_WITH_PICKAXE) || state.is(ModBlocks.PHOENIX_EGG)) {
-			LAST_HIT_FACE.remove(player.getUUID());
+			LAST_HIT_FACE.remove(playerId);
 			return;
 		}
 
 		float centerHardness = state.getDestroySpeed(level, pos);
 		if (centerHardness < 0.0F) {
-			LAST_HIT_FACE.remove(player.getUUID());
+			LAST_HIT_FACE.remove(playerId);
 			return;
 		}
 
-		Direction face = LAST_HIT_FACE.remove(player.getUUID());
+		Direction face = LAST_HIT_FACE.remove(playerId);
 		if (face == null) {
 			face = fallbackFaceFromLook(player.getLookAngle());
 		}
 
-		MINING_AREA.set(true);
+		MINING_PLAYERS.add(playerId);
 		try {
 			Direction.Axis axis = face.getAxis();
 			for (int a = -1; a <= 1; a++) {
@@ -98,11 +121,18 @@ public final class CinderHammerMiningHandler {
 					if (a == 0 && b == 0) {
 						continue;
 					}
+					if (!player.getMainHandItem().is(ModItems.CINDER_HAMMER)) {
+						return;
+					}
 					BlockPos target = switch (axis) {
 						case Y -> pos.offset(a, 0, b);
 						case X -> pos.offset(0, a, b);
 						case Z -> pos.offset(a, b, 0);
 					};
+					if (serverLevel.getServer().isUnderSpawnProtection(serverLevel, target, serverPlayer)
+						|| !serverLevel.mayInteract(serverPlayer, target)) {
+						continue;
+					}
 					BlockState targetState = serverLevel.getBlockState(target);
 					if (targetState.isAir() || targetState.is(ModBlocks.PHOENIX_EGG)) {
 						continue;
@@ -117,16 +147,17 @@ public final class CinderHammerMiningHandler {
 					if (!player.hasCorrectToolForDrops(targetState)) {
 						continue;
 					}
-					serverPlayer.gameMode.destroyBlock(target);
-					serverLevel.sendParticles(
-						ParticleTypes.FLAME,
-						target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5,
-						2, 0.25, 0.25, 0.25, 0.02
-					);
+					if (serverPlayer.gameMode.destroyBlock(target)) {
+						serverLevel.sendParticles(
+							ParticleTypes.FLAME,
+							target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5,
+							2, 0.25, 0.25, 0.25, 0.02
+						);
+					}
 				}
 			}
 		} finally {
-			MINING_AREA.set(false);
+			MINING_PLAYERS.remove(playerId);
 		}
 	}
 }

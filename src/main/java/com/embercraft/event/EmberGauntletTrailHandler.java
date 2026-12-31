@@ -1,16 +1,17 @@
 package com.embercraft.event;
 
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -44,7 +45,7 @@ public final class EmberGauntletTrailHandler {
 	}
 
 	public static void startDash(Player player) {
-		ACTIVE_DASHES.put(player.getUUID(), new DashState(FireMechanics.GAUNTLET_TRAIL_TICKS));
+		ACTIVE_DASHES.put(player.getUUID(), new DashState(player.level().dimension(), player.position(), FireMechanics.GAUNTLET_TRAIL_TICKS));
 	}
 
 	private static void onServerTick(MinecraftServer server) {
@@ -55,13 +56,19 @@ public final class EmberGauntletTrailHandler {
 				Map.Entry<UUID, DashState> entry = it.next();
 				ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
 				DashState state = entry.getValue();
-				if (player == null || !player.isAlive() || state.ticksLeft <= 0) {
+				if (player == null || !player.isAlive() || player.isSpectator()
+					|| !player.serverLevel().dimension().equals(state.dimension) || state.ticksLeft <= 0) {
 					it.remove();
 					continue;
 				}
-				state.ticksLeft--;
 				ServerLevel level = player.serverLevel();
 				Vec3 pos = player.position();
+				if (pos.distanceToSqr(state.lastPos) > 100.0) {
+					it.remove();
+					continue;
+				}
+				state.lastPos = pos;
+				state.ticksLeft--;
 				level.sendParticles(ParticleTypes.FLAME, pos.x, pos.y + 0.3, pos.z, 4, 0.2, 0.15, 0.2, 0.03);
 				if (state.ticksLeft % 2 == 0) {
 					if (TRAIL_NODES.size() >= MAX_TRAIL_NODES) {
@@ -74,7 +81,7 @@ public final class EmberGauntletTrailHandler {
 				List<LivingEntity> victims = level.getEntitiesOfClass(
 					LivingEntity.class,
 					player.getBoundingBox().inflate(1.2),
-					e -> e != player && !(e instanceof ArmorStand) && e.isAlive() && !state.hitIds.contains(e.getUUID())
+					e -> CombatSafety.canHarmTarget(player, e) && !state.hitIds.contains(e.getUUID())
 				);
 				for (LivingEntity victim : victims) {
 					state.hitIds.add(victim.getUUID());
@@ -102,12 +109,24 @@ public final class EmberGauntletTrailHandler {
 					it.remove();
 					continue;
 				}
+				if (!level.isLoaded(BlockPos.containing(node.pos))) {
+					continue;
+				}
 				if (node.ticksLeft % 4 == 0) {
 					level.sendParticles(ParticleTypes.FLAME, node.pos.x, node.pos.y + 0.15, node.pos.z, 2, 0.25, 0.05, 0.25, 0.01);
 				}
 				if (node.ticksLeft % 10 == 0) {
+					LivingEntity owner = server.getPlayerList().getPlayer(node.ownerUuid);
+					if (owner == null && level.getEntity(node.ownerUuid) instanceof LivingEntity livingOwner) {
+						owner = livingOwner;
+					}
+					LivingEntity resolvedOwner = owner;
 					AABB area = new AABB(node.pos.x - 0.9, node.pos.y - 0.4, node.pos.z - 0.9, node.pos.x + 0.9, node.pos.y + 1.5, node.pos.z + 0.9);
-					List<LivingEntity> stepped = level.getEntitiesOfClass(LivingEntity.class, area, e -> !e.getUUID().equals(node.ownerUuid) && !(e instanceof ArmorStand) && e.isAlive());
+					List<LivingEntity> stepped = level.getEntitiesOfClass(
+						LivingEntity.class,
+						area,
+						e -> CombatSafety.canHarmOwnedTarget(level, node.ownerUuid, resolvedOwner, e)
+					);
 					for (LivingEntity entity : stepped) {
 						entity.igniteForSeconds(2.5F);
 						entity.hurt(level.damageSources().onFire(), FireMechanics.GAUNTLET_TRAIL_DAMAGE);
@@ -118,10 +137,14 @@ public final class EmberGauntletTrailHandler {
 	}
 
 	private static final class DashState {
+		final ResourceKey<Level> dimension;
+		Vec3 lastPos;
 		int ticksLeft;
 		final Set<UUID> hitIds = new HashSet<>();
 
-		DashState(int ticksLeft) {
+		DashState(ResourceKey<Level> dimension, Vec3 startPos, int ticksLeft) {
+			this.dimension = dimension;
+			this.lastPos = startPos;
 			this.ticksLeft = ticksLeft;
 		}
 	}

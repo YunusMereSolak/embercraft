@@ -14,9 +14,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -27,7 +26,7 @@ import java.util.List;
  * Unbreakable, upgraded Flame Charm forged with the Undying Ember Heart.
  * Half cooldown and stronger regeneration & absorption.
  */
-public class EternalFlameCharmItem extends FlameCharmItem {
+public class EternalFlameCharmItem extends Item {
 	public EternalFlameCharmItem(Properties properties) {
 		super(properties);
 	}
@@ -35,16 +34,16 @@ public class EternalFlameCharmItem extends FlameCharmItem {
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		if (player.getCooldowns().isOnCooldown(this)) {
+		if (player.isSpectator() || player.getCooldowns().isOnCooldown(this)) {
 			return InteractionResultHolder.pass(stack);
 		}
 		if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
-			activateEternalProtection(serverLevel, player, stack, LivingEntity.getSlotForHand(hand));
+			activateEternalProtection(serverLevel, player);
 		}
 		return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
 	}
 
-	public static void activateEternalProtection(ServerLevel level, Player player, ItemStack stack, EquipmentSlot slot) {
+	public static void activateEternalProtection(ServerLevel level, Player player) {
 		player.clearFire();
 		player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, FireMechanics.ETERNAL_CHARM_FIRE_RESIST_TICKS, 0));
 		player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, FireMechanics.ETERNAL_CHARM_ABSORPTION_TICKS, 1));

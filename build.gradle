@@ -10,6 +10,14 @@ repositories {
 loom {
 	splitEnvironmentSourceSets()
 
+	runs {
+		configureEach {
+			if (name == "clientGameTest") {
+				vmArg("-Dembercraft.clientGametest=true")
+			}
+		}
+	}
+
 	mods {
 		"embercraft" {
 			sourceSet sourceSets.main
@@ -23,7 +31,7 @@ fabricApi {
 		createSourceSet = true
 		modId = "embercraft-test"
 		enableGameTests = true
-		enableClientGameTests = false
+		enableClientGameTests = true
 		eula = true
 	}
 }

@@ -34,7 +34,6 @@ import java.util.UUID;
  */
 public final class PhoenixHeartLightHandler {
 	private static final Map<UUID, LightRecord> ACTIVE_LIGHTS = new HashMap<>();
-	private static int tickCounter;
 
 	private PhoenixHeartLightHandler() {
 	}
@@ -47,7 +46,7 @@ public final class PhoenixHeartLightHandler {
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			for (LightRecord record : ACTIVE_LIGHTS.values()) {
 				ServerLevel lvl = server.getLevel(record.dimension);
-				if (lvl != null && lvl.getBlockState(record.pos).is(ModBlocks.PHOENIX_LIGHT)) {
+				if (lvl != null && lvl.isLoaded(record.pos) && lvl.getBlockState(record.pos).is(ModBlocks.PHOENIX_LIGHT)) {
 					lvl.setBlock(record.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 				}
 			}
@@ -56,8 +55,7 @@ public final class PhoenixHeartLightHandler {
 	}
 
 	private static void onServerTick(MinecraftServer server) {
-		tickCounter++;
-		if (tickCounter % 2 != 0) {
+		if (server.getTickCount() % 2 != 0) {
 			return;
 		}
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -98,7 +96,7 @@ public final class PhoenixHeartLightHandler {
 		UUID id = player.getUUID();
 		LightRecord prev = ACTIVE_LIGHTS.get(id);
 
-		if (!isHoldingPhoenixHeart(player) || !player.isAlive()) {
+		if (!isHoldingPhoenixHeart(player) || !player.isAlive() || player.isSpectator()) {
 			if (prev != null) {
 				ACTIVE_LIGHTS.remove(id);
 				clearIfUnshared(server, prev, id);
@@ -108,13 +106,14 @@ public final class PhoenixHeartLightHandler {
 
 		ServerLevel level = player.serverLevel();
 		BlockPos eyePos = BlockPos.containing(player.getEyePosition());
+		int tick = server.getTickCount();
 
 		if (!canPlayerIlluminate(level, player)) {
 			if (prev != null) {
 				ACTIVE_LIGHTS.remove(id);
 				clearIfUnshared(server, prev, id);
 			}
-			if (tickCounter % 20 == 0) {
+			if (tick % 20 == 0) {
 				level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 1.2, player.getZ(), 1, 0.25, 0.2, 0.25, 0.01);
 			}
 			return;
@@ -142,10 +141,10 @@ public final class PhoenixHeartLightHandler {
 			ACTIVE_LIGHTS.put(id, new LightRecord(level.dimension(), targetPos));
 		}
 
-		if (tickCounter % 6 == 0) {
+		if (tick % 6 == 0) {
 			level.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 1.15, player.getZ(), 1, 0.28, 0.2, 0.28, 0.015);
 		}
-		if (tickCounter % 18 == 0) {
+		if (tick % 18 == 0) {
 			level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.35, player.getZ(), 1, 0.3, 0.2, 0.3, 0.01);
 		}
 	}
@@ -157,7 +156,7 @@ public final class PhoenixHeartLightHandler {
 			}
 		}
 		ServerLevel prevLevel = server.getLevel(prev.dimension);
-		if (prevLevel != null && prevLevel.getBlockState(prev.pos).is(ModBlocks.PHOENIX_LIGHT)) {
+		if (prevLevel != null && prevLevel.isLoaded(prev.pos) && prevLevel.getBlockState(prev.pos).is(ModBlocks.PHOENIX_LIGHT)) {
 			prevLevel.setBlock(prev.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 		}
 	}

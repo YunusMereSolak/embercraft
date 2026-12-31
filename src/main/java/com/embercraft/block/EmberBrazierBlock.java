@@ -23,6 +23,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -150,8 +151,7 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 
 		if (stack.is(ModItems.EMBER_CORE)) {
 			if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
-				summonEmberSovereign(serverLevel, pos, player);
-				if (!player.getAbilities().instabuild) {
+				if (summonEmberSovereign(serverLevel, pos, player) != null && !player.getAbilities().instabuild) {
 					stack.shrink(1);
 				}
 			}
@@ -212,9 +212,9 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 			center.x + radius, center.y + 4.0, center.z + radius
 		);
 
-		List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, area);
+		List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, area, LivingEntity::isAlive);
 		for (LivingEntity entity : entities) {
-			if (entity instanceof Player nearbyPlayer) {
+			if (entity instanceof Player nearbyPlayer && !nearbyPlayer.isSpectator()) {
 				nearbyPlayer.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, FireMechanics.BRAZIER_FIRE_RESIST_TICKS, 0));
 				nearbyPlayer.addEffect(new MobEffectInstance(MobEffects.REGENERATION, FireMechanics.BRAZIER_REGEN_TICKS, 0));
 			} else if (entity instanceof Enemy) {
@@ -242,7 +242,7 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 		);
 
 		int affected = 0;
-		List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, area, e -> e instanceof Enemy);
+		List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, area, e -> e instanceof Enemy && e.isAlive());
 		for (LivingEntity entity : entities) {
 			entity.addEffect(new MobEffectInstance(MobEffects.GLOWING, 200, 0));
 			entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 0));
@@ -274,7 +274,7 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 		);
 
 		int affected = 0;
-		List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, area, e -> e instanceof Enemy);
+		List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, area, e -> e instanceof Enemy && e.isAlive());
 		for (LivingEntity entity : entities) {
 			entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 1));
 			entity.hurt(level.damageSources().magic(), FireMechanics.BRAZIER_SOUL_DAMAGE);
@@ -303,7 +303,30 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 		}
 		Vec3 spawnPos = Vec3.atBottomCenterOf(pos.above());
 		boss.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, summoner != null ? summoner.getYRot() + 180.0F : 0.0F, 0.0F);
-		level.addFreshEntity(boss);
+		if (!level.noCollision(boss)) {
+			outer:
+			for (int radius = 1; radius <= 2; radius++) {
+				for (int dx = -radius; dx <= radius; dx++) {
+					for (int dz = -radius; dz <= radius; dz++) {
+						if (Math.abs(dx) != radius && Math.abs(dz) != radius) {
+							continue;
+						}
+						Vec3 alt = Vec3.atBottomCenterOf(pos.offset(dx, 1, dz));
+						boss.moveTo(alt.x, alt.y, alt.z, boss.getYRot(), 0.0F);
+						if (level.noCollision(boss)) {
+							spawnPos = alt;
+							break outer;
+						}
+					}
+				}
+			}
+			if (!level.noCollision(boss)) {
+				boss.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, boss.getYRot(), 0.0F);
+			}
+		}
+		if (!level.addFreshEntity(boss)) {
+			return null;
+		}
 
 		level.playSound(null, pos, ModSounds.EMBER_SOVEREIGN_ROAR, SoundSource.HOSTILE, 1.3F, 0.9F);
 		level.playSound(null, pos, ModSounds.EMBER_SOVEREIGN_SLAM, SoundSource.HOSTILE, 1.1F, 0.85F);
@@ -316,7 +339,9 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 
 	@Override
 	public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
-		if (state.getValue(LIT) && !entity.isSteppingCarefully() && entity instanceof LivingEntity
+		if (!level.isClientSide && state.getValue(LIT) && !entity.isSteppingCarefully()
+			&& entity instanceof LivingEntity && !(entity instanceof ArmorStand)
+			&& !(entity instanceof Player p && (p.isCreative() || p.isSpectator()))
 			&& !entity.fireImmune() && !EmberArmorHandler.hasAnyEmberArmor(entity)) {
 			entity.igniteForSeconds(2.0F);
 		}
