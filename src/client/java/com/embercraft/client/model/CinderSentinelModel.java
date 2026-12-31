@@ -14,7 +14,7 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
 /**
- * Rebuilt articulated Cinder Sentinel model with 2-joint arms, shoulder pauldrons,
+ * Articulated Cinder Sentinel model with 2-joint arms, shoulder pauldrons,
  * breathing torso, melee cleave & shoot recoil animations, and reactive orbiting shield plates.
  */
 public class CinderSentinelModel extends EntityModel<CinderSentinelEntity> {

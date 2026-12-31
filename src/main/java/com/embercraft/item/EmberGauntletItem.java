@@ -63,6 +63,9 @@ public class EmberGauntletItem extends Item {
 			if (currentCharge >= FireMechanics.GAUNTLET_MAX_CHARGE) {
 				return InteractionResultHolder.pass(stack);
 			}
+			if (!player.getAbilities().instabuild && findEmberCrystalSlot(player) < 0) {
+				return InteractionResultHolder.fail(stack);
+			}
 			if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
 				boolean recharged = rechargeFromInventory(serverLevel, player, stack);
 				if (!recharged) {

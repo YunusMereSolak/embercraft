@@ -1,6 +1,7 @@
 package com.embercraft.event;
 
 import com.embercraft.enchantment.ModEnchantments;
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.core.particles.ParticleTypes;
@@ -46,7 +47,7 @@ public final class EmberEnchantmentHandler {
 		AABB area = victim.getBoundingBox().inflate(radius);
 		List<LivingEntity> nearby = serverLevel.getEntitiesOfClass(
 			LivingEntity.class, area,
-			e -> e != attacker && e != victim && e.isAlive()
+			e -> e != victim && CombatSafety.canHarmTarget(attacker, e)
 		);
 		for (LivingEntity target : nearby) {
 			if (target.position().distanceToSqr(victim.position()) <= radius * radius) {
@@ -64,7 +65,8 @@ public final class EmberEnchantmentHandler {
 		if (blocked || damageTaken <= 0.0F || !(victim.level() instanceof ServerLevel serverLevel)) {
 			return;
 		}
-		if (!victim.isOnFire() || !(source.getEntity() instanceof LivingEntity attacker) || attacker == victim) {
+		if (!victim.isOnFire() || !CombatSafety.isValidMobTarget(victim)
+			|| !(source.getEntity() instanceof LivingEntity attacker) || attacker == victim) {
 			return;
 		}
 		ItemStack weapon = attacker.getMainHandItem();

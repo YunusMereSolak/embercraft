@@ -1,6 +1,7 @@
 package com.embercraft.entity;
 
 import com.embercraft.advancement.ModCriteria;
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import com.embercraft.sound.ModSounds;
 import net.minecraft.core.particles.ParticleTypes;
@@ -27,7 +28,6 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -153,6 +153,9 @@ public class EmberSovereignEntity extends Monster {
 		}
 
 		if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
+			if (!this.isAlive()) {
+				return;
+			}
 			this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
 
 			// Enter Phase 2 below 50% health
@@ -223,13 +226,14 @@ public class EmberSovereignEntity extends Monster {
 	private void castFlameWave(ServerLevel level, LivingEntity target) {
 		this.startAnim(ANIM_FLAME_WAVE, 18);
 		Vec3 origin = this.getEyePosition();
-		Vec3 look = target.getBoundingBox().getCenter().subtract(origin).normalize();
+		Vec3 diff = target.getBoundingBox().getCenter().subtract(origin);
+		Vec3 look = diff.lengthSqr() < 1.0E-4 ? this.getLookAngle() : diff.normalize();
 		double range = 8.0;
 
 		List<LivingEntity> candidates = level.getEntitiesOfClass(
 			LivingEntity.class,
 			this.getBoundingBox().inflate(range),
-			e -> e != this && !(e instanceof CinderSentinelEntity) && !(e instanceof ArmorStand) && e.isAlive()
+			e -> e != this && !(e instanceof CinderSentinelEntity) && CombatSafety.isValidMobTarget(e)
 		);
 		for (LivingEntity e : candidates) {
 			if (FireMechanics.isWithinFlameCone(origin, look, e.getBoundingBox().getCenter(), range, 0.6)) {
@@ -252,7 +256,7 @@ public class EmberSovereignEntity extends Monster {
 
 		List<LivingEntity> candidates = level.getEntitiesOfClass(
 			LivingEntity.class, box,
-			e -> e != this && !(e instanceof CinderSentinelEntity) && !(e instanceof ArmorStand) && e.isAlive()
+			e -> e != this && !(e instanceof CinderSentinelEntity) && CombatSafety.isValidMobTarget(e)
 		);
 		for (LivingEntity e : candidates) {
 			if (e.position().distanceToSqr(origin) <= radius * radius) {
@@ -281,6 +285,9 @@ public class EmberSovereignEntity extends Monster {
 		if (sentinel != null) {
 			double angle = this.random.nextDouble() * Math.PI * 2.0;
 			sentinel.moveTo(this.getX() + Math.cos(angle) * 3.0, this.getY(), this.getZ() + Math.sin(angle) * 3.0, this.getYRot(), 0.0F);
+			if (!level.noCollision(sentinel)) {
+				sentinel.moveTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), 0.0F);
+			}
 			level.addFreshEntity(sentinel);
 			level.sendParticles(ParticleTypes.LAVA, sentinel.getX(), sentinel.getY() + 1.0, sentinel.getZ(), 14, 0.4, 0.5, 0.4, 0.05);
 			this.playSound(ModSounds.EMBER_SOVEREIGN_ROAR, 1.0F, 0.78F);
@@ -303,7 +310,11 @@ public class EmberSovereignEntity extends Monster {
 			if (speed != null) {
 				speed.setBaseValue(0.32);
 			}
+		} else {
+			this.entityData.set(ENRAGED, false);
+			this.bossEvent.setColor(BossEvent.BossBarColor.RED);
 		}
+		this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
 	}
 
 	@Override
@@ -311,7 +322,11 @@ public class EmberSovereignEntity extends Monster {
 		super.die(damageSource);
 		this.bossEvent.setProgress(0.0F);
 		if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
-			List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(48.0));
+			List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(
+				ServerPlayer.class,
+				this.getBoundingBox().inflate(48.0),
+				p -> !p.isSpectator()
+			);
 			for (ServerPlayer player : nearby) {
 				ModCriteria.trigger(player, ModCriteria.EVENT_SLAY_SOVEREIGN);
 			}

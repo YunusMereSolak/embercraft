@@ -2,7 +2,7 @@
   "description": {
     "translate": "enchantment.embercraft.molten_vein"
   },
-  "supported_items": "#minecraft:enchantable/mining",
+  "supported_items": "embercraft:ember_pickaxe",
   "weight": 5,
   "max_level": 2,
   "min_cost": {

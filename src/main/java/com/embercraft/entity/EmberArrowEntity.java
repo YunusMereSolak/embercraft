@@ -2,6 +2,7 @@ package com.embercraft.entity;
 
 import com.embercraft.block.EmberBrazierBlock;
 import com.embercraft.block.ModBlocks;
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -51,9 +52,14 @@ public class EmberArrowEntity extends AbstractArrow {
 
 	@Override
 	protected void onHitEntity(EntityHitResult result) {
-		boolean blocked = result.getEntity() instanceof LivingEntity living && living.isBlocking();
+		LivingEntity attacker = this.getOwner() instanceof LivingEntity living ? living : null;
+		boolean isEnderman = result.getEntity().getType() == EntityType.ENDERMAN;
+		boolean blocked = result.getEntity() instanceof LivingEntity living
+			&& living.isDamageSourceBlocked(this.damageSources().arrow(this, this.getOwner()));
+		boolean canHitTarget = !(result.getEntity() instanceof LivingEntity living)
+			|| CombatSafety.canHarmTarget(attacker, living);
 		super.onHitEntity(result);
-		if (!blocked && !this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
+		if (!isEnderman && !blocked && canHitTarget && !this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
 			result.getEntity().igniteForSeconds(FireMechanics.EMBER_ARROW_IGNITE_SECONDS);
 			if (this.isCritArrow()) {
 				triggerSparkBurst(serverLevel, result.getLocation(), FireMechanics.EMBER_ARROW_BURST_RADIUS, 2.5F);
@@ -91,7 +97,13 @@ public class EmberArrowEntity extends AbstractArrow {
 			center.x - radius, center.y - 1.5, center.z - radius,
 			center.x + radius, center.y + 2.0, center.z + radius
 		);
-		List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, area, e -> e != this.getOwner() && e.isAlive());
+		LivingEntity owner = this.getOwner() instanceof LivingEntity living ? living : null;
+		var ownerUuid = owner != null ? owner.getUUID() : null;
+		List<LivingEntity> entities = level.getEntitiesOfClass(
+			LivingEntity.class,
+			area,
+			e -> CombatSafety.canHarmOwnedTarget(level, ownerUuid, owner, e)
+		);
 		for (LivingEntity entity : entities) {
 			if (entity.position().distanceToSqr(center) <= radius * radius) {
 				entity.igniteForSeconds(3.0F);

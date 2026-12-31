@@ -14,7 +14,7 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
 /**
- * Rebuilt towering Ember Sovereign model with floating crown/horns, breathing furnace chest,
+ * Towering Ember Sovereign model with floating crown/horns, breathing furnace chest,
  * 2-joint articulated arms, and distinct Flame Wave / Ring Slam / Summon / Melee animations.
  */
 public class EmberSovereignModel extends EntityModel<EmberSovereignEntity> {

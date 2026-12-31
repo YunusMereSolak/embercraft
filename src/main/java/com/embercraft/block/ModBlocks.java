@@ -99,10 +99,7 @@ public final class ModBlocks {
 	}
 
 	private static Block registerBlock(String name, Block block) {
-		var id = EmbercraftMod.id(name);
-		Block registered = Registry.register(BuiltInRegistries.BLOCK, id, block);
-		Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(registered, new Item.Properties().fireResistant()));
-		return registered;
+		return registerBlockWithRarity(name, block, Rarity.COMMON, 64);
 	}
 
 	private static Block registerBlockWithRarity(String name, Block block, Rarity rarity, int stacksTo) {

@@ -74,6 +74,7 @@
   "tooltip.embercraft.ember_armor.2": "Tam Set: Saldıranları yakar ve lavda yüzmeyi hızlandırır.",
   "hud.embercraft.autosmelt_off": "Otomatik Eritme: KAPALI",
   "message.embercraft.phoenix_egg_needs_surface_lava": "Anka Yumurtası sadece yer üstünde açık gökyüzü altındaki lavda uyanır!",
+  "message.embercraft.phoenix_egg_needs_2x2_lava": "Anka Yumurtası için en az 2x2 boyutunda bir yer üstü lav havuzu gerekir!",
   "advancement.embercraft.root.title": "İlk Kıvılcım",
   "advancement.embercraft.root.desc": "Bir Kor Kristali elde et.",
   "advancement.embercraft.blazing_ingot.title": "Ateşle Dövüldü",
@@ -121,7 +122,7 @@
   "codex.embercraft.welcome": "Tarifleri, özellikleri ve boss rehberlerini görmek için bir bölüme tıkla.",
   "codex.embercraft.p1.title": "Temel Malzemeler",
   "codex.embercraft.p1.sub": "Kor Kristali ve Külçe",
-  "codex.embercraft.p1.body": "Yeraltında Kor Cevheri kazıp Kor Kristali elde et (16 eşya pişirir). Altın külçeyle birleştirerek Alev Külçesi üret.",
+  "codex.embercraft.p1.body": "Yeraltında Kor Cevheri kazıp Kor Kristali elde et (16 eşya pişirir). 2 kristal, 1 Demir Külçesi ve 1 Kömürle Alev Külçesi üret.",
   "codex.embercraft.p1.extra": "9x Alev Külçesi ile Alev Bloğu yapılır (ışık 15, Köz Zırhsız yakar).",
   "codex.embercraft.p2.title": "Cehennem Kılıcı",
   "codex.embercraft.p2.sub": "Ateş Kılıcı",
@@ -157,6 +158,6 @@
   "codex.embercraft.p9.extra": "Ebedi Alev Tılsımı kırılmazdır, yarı beklemelidir ve Yenileme + Emiş II verir.",
   "codex.embercraft.p10.title": "Anka Kuşu",
   "codex.embercraft.p10.sub": "Final Boss",
-  "codex.embercraft.p10.body": "Ultra nadir 2x2x2 Anka Yumurtasını (~1000x1000'de 1) bul ve Overworld YER ÜSTÜ lavına atarak Anka'yı uyandır.",
-  "codex.embercraft.p10.extra": "Sürekli uçar; oyuncular kapalı alandaysa ulaşılmaz yere konar. 1 kez yeniden doğar! 2. ölümde Anka Kalbi düşürür."
+  "codex.embercraft.p10.body": "Ultra nadir 2x2x2 Anka Yumurtasını (~1000x1000'de 1) bul ve en az 2x2 Overworld YER ÜSTÜ lav havuzuna atarak Anka'yı uyandır.",
+  "codex.embercraft.p10.extra": "Ateş ve yıldırıma bağışıklıdır. 5sn lavdan yükselir, güvenli tünekte ok yemez, savaşta yorulup zemine iner. 1 kez yeniden doğar!"
 }

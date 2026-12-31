@@ -25,6 +25,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -45,7 +46,10 @@ public final class EmberAutoSmeltHandler {
 		if (level.isClientSide || !(level instanceof ServerLevel serverLevel)) {
 			return true;
 		}
-		if (player.isCreative() || player.isShiftKeyDown()) {
+		if (player.isCreative() || player.isSpectator() || player.isShiftKeyDown()) {
+			return true;
+		}
+		if (state.getDestroySpeed(serverLevel, pos) < 0.0F) {
 			return true;
 		}
 
@@ -58,10 +62,9 @@ public final class EmberAutoSmeltHandler {
 		}
 
 		var enchantmentRegistry = serverLevel.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
-		int silkTouchLevel = EnchantmentHelper.getItemEnchantmentLevel(
-			enchantmentRegistry.getHolderOrThrow(Enchantments.SILK_TOUCH),
-			tool
-		);
+		int silkTouchLevel = enchantmentRegistry.getHolder(Enchantments.SILK_TOUCH)
+			.map(holder -> EnchantmentHelper.getItemEnchantmentLevel(holder, tool))
+			.orElse(0);
 		if (silkTouchLevel > 0) {
 			return true;
 		}
@@ -91,8 +94,14 @@ public final class EmberAutoSmeltHandler {
 					if (moltenVeinLevel > 0 && isRawOreDrop && serverLevel.random.nextFloat() < bonusChance) {
 						count += 1;
 					}
-					result.setCount(count);
-					finalDrops.add(result);
+					int maxStack = Math.max(1, result.getMaxStackSize());
+					while (count > 0) {
+						int stackSize = Math.min(count, maxStack);
+						ItemStack split = result.copy();
+						split.setCount(stackSize);
+						finalDrops.add(split);
+						count -= stackSize;
+					}
 					float xpMultiplier = 1.0F + 0.25F * moltenVeinLevel;
 					totalXp += recipe.get().value().getExperience() * drop.getCount() * xpMultiplier;
 					smeltedAny = true;
@@ -107,6 +116,7 @@ public final class EmberAutoSmeltHandler {
 		}
 
 		serverLevel.removeBlock(pos, false);
+		serverLevel.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
 		player.awardStat(Stats.BLOCK_MINED.get(state.getBlock()));
 		player.causeFoodExhaustion(0.005F);
 		tool.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
@@ -115,7 +125,7 @@ public final class EmberAutoSmeltHandler {
 			Block.popResource(serverLevel, pos, drop);
 		}
 
-		int xpInt = (int) Math.ceil(totalXp);
+		int xpInt = FireMechanics.computeSmeltExperience(totalXp, serverLevel.random.nextFloat());
 		if (xpInt > 0) {
 			ExperienceOrb.award(serverLevel, Vec3.atCenterOf(pos), xpInt);
 		}

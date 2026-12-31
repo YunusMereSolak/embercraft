@@ -44,11 +44,11 @@ public final class FireMechanics {
 	public static final int ETERNAL_CHARM_REGEN_TICKS = 120;
 	public static final int ETERNAL_CHARM_COOLDOWN_TICKS = 200;
 
-	// Armor (Idea #1)
+	// Ember Armor
 	public static final float EMBER_ARMOR_FIRE_REDUCTION_PER_PIECE = 0.15F;
 	public static final float EMBER_ARMOR_MIN_MULTIPLIER = 0.40F;
 
-	// Ember Gauntlet (Idea #5)
+	// Ember Gauntlet
 	public static final int GAUNTLET_MAX_CHARGE = 16;
 	public static final int GAUNTLET_RECHARGE_AMOUNT = 4;
 	public static final double GAUNTLET_DASH_SPEED = 1.35;
@@ -59,7 +59,7 @@ public final class FireMechanics {
 	public static final float GAUNTLET_DASH_IMPACT_DAMAGE = 4.0F;
 	public static final float GAUNTLET_TRAIL_DAMAGE = 2.0F;
 
-	// Cinder Hammer & Ember Bow (Idea #7)
+	// Cinder Hammer & Ember Bow
 	public static final double HAMMER_SHOCKWAVE_RADIUS = 4.5;
 	public static final float HAMMER_SHOCKWAVE_DAMAGE = 6.0F;
 	public static final float HAMMER_SHOCKWAVE_IGNITE_SECONDS = 4.0F;
@@ -69,14 +69,20 @@ public final class FireMechanics {
 	public static final float EMBER_ARROW_IGNITE_SECONDS = 4.0F;
 	public static final double EMBER_ARROW_BRAZIER_SPARK_RADIUS = 4.5;
 
-	// Ember Flask (Idea #9)
+	// Ember Flask
 	public static final double EMBER_FLASK_RADIUS = 3.2;
 	public static final int EMBER_FLASK_DURATION_TICKS = 120;
 	public static final float EMBER_FLASK_TICK_DAMAGE = 2.0F;
 
-	// Bosses & Entities (Idea #4 + Phoenix Final Boss)
+	// Bosses & Entities
 	public static final float PHOENIX_MAX_HEALTH = 360.0F;
+	public static final int PHOENIX_EMERGE_DURATION_TICKS = 100;
 	public static final int PHOENIX_REBIRTH_DURATION_TICKS = 80;
+	public static final int PHOENIX_FLIGHT_STAMINA_TICKS = 280;
+	public static final int PHOENIX_REBORN_FLIGHT_STAMINA_TICKS = 320;
+	public static final int PHOENIX_REST_DURATION_TICKS = 90;
+	public static final float PHOENIX_REST_WAKE_DAMAGE_THRESHOLD = 70.0F;
+	public static final double PHOENIX_SAFE_PERCH_MIN_DIST = 20.0;
 	public static final float SOVEREIGN_MAX_HEALTH = 180.0F;
 	public static final float SENTINEL_MAX_HEALTH = 45.0F;
 	public static final float SENTINEL_QUENCHED_DAMAGE_MULTIPLIER = 1.5F;
@@ -212,12 +218,38 @@ public final class FireMechanics {
 	}
 
 	/**
-	 * Determines whether a perch position is safely elevated/distant enough
-	 * to keep the Phoenix out of easy melee reach while waiting.
+	 * Checks whether a 3x3 lava grid centered at [1][1] contains at least one full 2x2 lava pool.
+	 * Returns the {offsetX, offsetZ} of the pool's min corner relative to the center, or null if none.
+	 */
+	public static int[] findTwoByTwoLavaOffset(boolean[][] lavaGrid3x3) {
+		int[][] candidates = {{0, 0}, {-1, 0}, {0, -1}, {-1, -1}};
+		for (int[] off : candidates) {
+			int ox = off[0];
+			int oz = off[1];
+			if (lavaGrid3x3[ox + 1][oz + 1]
+				&& lavaGrid3x3[ox + 2][oz + 1]
+				&& lavaGrid3x3[ox + 1][oz + 2]
+				&& lavaGrid3x3[ox + 2][oz + 2]) {
+				return new int[]{ox, oz};
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Returns true if the 3x3 lava grid centered at [1][1] contains a valid 2x2 lava pool.
+	 */
+	public static boolean hasTwoByTwoLavaFootprint(boolean[][] lavaGrid3x3) {
+		return findTwoByTwoLavaOffset(lavaGrid3x3) != null;
+	}
+
+	/**
+	 * Determines whether a perch position is safely elevated or distant enough
+	 * to keep the Phoenix out of easy reach while waiting.
 	 */
 	public static boolean isPerchUnreachable(double perchY, double referenceY, double horizontalDist) {
 		double dy = perchY - referenceY;
-		return dy >= 8.0 || (dy >= 4.0 && horizontalDist >= 14.0);
+		return dy >= 8.0 || (dy >= 4.0 && horizontalDist >= 14.0) || horizontalDist >= PHOENIX_SAFE_PERCH_MIN_DIST;
 	}
 
 	/**
@@ -258,12 +290,17 @@ public final class FireMechanics {
 	}
 
 	/**
-	 * Computes how many smelting operations a fuel burn time supports (200 ticks per item).
+	 * Converts fractional smelting XP into an integer drop count matching vanilla furnace rounding.
 	 */
-	public static int computeSmeltableItems(int burnTimeTicks) {
-		if (burnTimeTicks <= 0) {
+	public static int computeSmeltExperience(float totalXp, float randomRoll) {
+		if (totalXp <= 0.0F) {
 			return 0;
 		}
-		return burnTimeTicks / 200;
+		int whole = (int) Math.floor(totalXp);
+		float frac = totalXp - whole;
+		if (frac > 0.0F && randomRoll < frac) {
+			whole++;
+		}
+		return whole;
 	}
 }

@@ -69,6 +69,9 @@ public final class EmberHudOverlay {
 	}
 
 	private static void renderCrosshairCooldownAndCharge(GuiGraphics graphics, Minecraft mc, Player player, int width, int height, float partialTick) {
+		if (player.isSpectator()) {
+			return;
+		}
 		ItemStack main = player.getMainHandItem();
 		ItemStack off = player.getOffhandItem();
 		ItemStack active = isEmberHudItem(main) ? main : (isEmberHudItem(off) ? off : ItemStack.EMPTY);

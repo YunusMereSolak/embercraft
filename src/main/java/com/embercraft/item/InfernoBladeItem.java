@@ -1,5 +1,6 @@
 package com.embercraft.item;
 
+import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -9,6 +10,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -28,13 +30,18 @@ public class InfernoBladeItem extends SwordItem {
 
 	@Override
 	public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-		boolean wasAlreadyOnFire = target.isOnFire();
-		target.igniteForSeconds(FireMechanics.INFERNO_BLADE_IGNITE_SECONDS);
-
 		if (!attacker.level().isClientSide) {
+			boolean wasAlreadyOnFire = target.isOnFire();
+			target.igniteForSeconds(FireMechanics.INFERNO_BLADE_IGNITE_SECONDS);
+
 			float bonusDamage = FireMechanics.computeInfernoBonusDamage(wasAlreadyOnFire);
-			if (bonusDamage > 0.0F) {
+			if (bonusDamage > 0.0F && target.isAlive() && !target.fireImmune()
+				&& !target.hasEffect(MobEffects.FIRE_RESISTANCE)
+				&& CombatSafety.canHarmTarget(attacker, target)) {
+				int prevInvuln = target.invulnerableTime;
+				target.invulnerableTime = 0;
 				target.hurt(attacker.level().damageSources().onFire(), bonusDamage);
+				target.invulnerableTime = Math.max(prevInvuln, target.invulnerableTime);
 			}
 			if (attacker.level() instanceof ServerLevel serverLevel) {
 				serverLevel.sendParticles(
@@ -76,7 +83,7 @@ public class InfernoBladeItem extends SwordItem {
 		double range = FireMechanics.FLAME_WAVE_RANGE;
 
 		AABB searchBox = player.getBoundingBox().inflate(range);
-		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, searchBox, e -> e != player && e.isAlive());
+		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, searchBox, e -> CombatSafety.canHarmTarget(player, e));
 
 		int hitCount = 0;
 		for (LivingEntity target : targets) {

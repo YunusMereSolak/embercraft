@@ -183,7 +183,7 @@ public final class ModItems {
 		)
 	);
 
-	// Ember Armor Set (Idea #1)
+	// Ember Armor Set
 	public static final Item EMBER_HELMET = register(
 		"ember_helmet",
 		new EmberArmorItem(

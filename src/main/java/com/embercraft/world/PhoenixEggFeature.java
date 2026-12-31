@@ -49,7 +49,7 @@ public class PhoenixEggFeature extends Feature<NoneFeatureConfiguration> {
 			int y = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
 			BlockPos candidate = new BlockPos(x, y, z);
 
-			if (candidate.getY() <= seaLevel - 4) {
+			if (candidate.getY() <= seaLevel - 4 || candidate.getY() + 1 >= level.getMaxBuildHeight()) {
 				continue;
 			}
 			if (!hasValidGroundFootprint(level, candidate)) {
@@ -79,15 +79,11 @@ public class PhoenixEggFeature extends Feature<NoneFeatureConfiguration> {
 
 	private static boolean isValidGround(BlockState state) {
 		return state.is(BlockTags.DIRT)
-			|| state.is(Blocks.GRASS_BLOCK)
-			|| state.is(Blocks.PODZOL)
-			|| state.is(Blocks.MYCELIUM)
 			|| state.is(Blocks.STONE)
 			|| state.is(Blocks.GRAVEL)
 			|| state.is(Blocks.SNOW_BLOCK)
 			|| state.is(Blocks.SAND)
 			|| state.is(Blocks.RED_SAND)
-			|| state.is(Blocks.TERRACOTTA)
 			|| state.is(BlockTags.TERRACOTTA);
 	}
 }

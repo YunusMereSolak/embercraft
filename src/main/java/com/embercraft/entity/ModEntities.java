@@ -6,6 +6,10 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public final class ModEntities {
 	public static final EntityType<CinderSentinelEntity> CINDER_SENTINEL = Registry.register(
@@ -76,6 +80,12 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(CINDER_SENTINEL, CinderSentinelEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(EMBER_SOVEREIGN, EmberSovereignEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(PHOENIX, PhoenixEntity.createAttributes());
+		SpawnPlacements.register(
+			CINDER_SENTINEL,
+			SpawnPlacementTypes.ON_GROUND,
+			Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+			Monster::checkAnyLightMonsterSpawnRules
+		);
 		EmbercraftMod.LOGGER.debug("Registering Embercraft entities");
 	}
 }

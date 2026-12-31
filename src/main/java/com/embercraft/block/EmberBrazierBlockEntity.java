@@ -44,6 +44,9 @@ public class EmberBrazierBlockEntity extends BlockEntity {
 	private static void boostNearbyFurnaces(Level level, BlockPos pos) {
 		for (Direction dir : Direction.values()) {
 			BlockPos adjPos = pos.relative(dir);
+			if (!level.isLoaded(adjPos)) {
+				continue;
+			}
 			BlockEntity adjBe = level.getBlockEntity(adjPos);
 			if (adjBe instanceof AbstractFurnaceBlockEntity furnace) {
 				BlockState adjState = level.getBlockState(adjPos);
@@ -56,6 +59,9 @@ public class EmberBrazierBlockEntity extends BlockEntity {
 		for (int dx = -1; dx <= 1; dx += 2) {
 			for (int dz = -1; dz <= 1; dz += 2) {
 				BlockPos diagPos = pos.offset(dx, 0, dz);
+				if (!level.isLoaded(diagPos)) {
+					continue;
+				}
 				BlockEntity diagBe = level.getBlockEntity(diagPos);
 				if (diagBe instanceof AbstractFurnaceBlockEntity furnace) {
 					BlockState diagState = level.getBlockState(diagPos);
@@ -79,7 +85,7 @@ public class EmberBrazierBlockEntity extends BlockEntity {
 			pos.getX() - radius, pos.getY() - 2.0, pos.getZ() - radius,
 			pos.getX() + 1.0 + radius, pos.getY() + 4.0, pos.getZ() + 1.0 + radius
 		);
-		List<Player> players = level.getEntitiesOfClass(Player.class, auraBox);
+		List<Player> players = level.getEntitiesOfClass(Player.class, auraBox, p -> p.isAlive() && !p.isSpectator());
 		for (Player player : players) {
 			if (player.getTicksFrozen() > 0) {
 				player.setTicksFrozen(0);
@@ -92,6 +98,9 @@ public class EmberBrazierBlockEntity extends BlockEntity {
 			int dz = level.random.nextInt(9) - 4;
 			int dy = level.random.nextInt(3) - 1;
 			BlockPos target = pos.offset(dx, dy, dz);
+			if (!level.isLoaded(target)) {
+				continue;
+			}
 			BlockState targetState = level.getBlockState(target);
 			if (targetState.is(Blocks.SNOW)) {
 				level.setBlock(target, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);

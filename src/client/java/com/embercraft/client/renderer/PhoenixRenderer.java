@@ -48,6 +48,23 @@ public class PhoenixRenderer extends MobRenderer<PhoenixEntity, PhoenixModel> {
 	}
 
 	@Override
+	public void render(
+		PhoenixEntity entity,
+		float entityYaw,
+		float partialTicks,
+		PoseStack poseStack,
+		MultiBufferSource buffer,
+		int packedLight
+	) {
+		this.shadowRadius = (entity.isEmerging() && entity.getEmergeTicks() < 55) ? 0.0F : 1.2F;
+		try {
+			super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
+		} finally {
+			this.shadowRadius = 1.2F;
+		}
+	}
+
+	@Override
 	public ResourceLocation getTextureLocation(PhoenixEntity entity) {
 		if (entity.isRebirthing()) {
 			int t = entity.getRebirthTicks();

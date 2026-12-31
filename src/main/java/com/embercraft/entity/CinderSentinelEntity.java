@@ -123,7 +123,7 @@ public class CinderSentinelEntity extends Monster {
 
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
-		if (source.getDirectEntity() instanceof Snowball) {
+		if (!this.level().isClientSide && this.isAlive() && source.getDirectEntity() instanceof Snowball) {
 			this.setQuenched(true);
 			this.playSound(ModSounds.CINDER_SENTINEL_QUENCH, 1.0F, 1.05F);
 		}
@@ -135,6 +135,9 @@ public class CinderSentinelEntity extends Monster {
 	public void aiStep() {
 		super.aiStep();
 		if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
+			if (!this.isAlive()) {
+				return;
+			}
 			int animT = this.getAnimTicks();
 			if (animT > 0) {
 				this.entityData.set(ANIM_TICKS, animT - 1);
@@ -170,7 +173,8 @@ public class CinderSentinelEntity extends Monster {
 	private void shootCinderBolt(ServerLevel level, LivingEntity target) {
 		this.startAnim(ANIM_SHOOT, 16);
 		Vec3 start = this.getEyePosition().add(0.0, -0.2, 0.0);
-		Vec3 dir = target.getBoundingBox().getCenter().subtract(start).normalize();
+		Vec3 diff = target.getBoundingBox().getCenter().subtract(start);
+		Vec3 dir = diff.lengthSqr() < 1.0E-4 ? this.getLookAngle() : diff.normalize();
 		SmallFireball bolt = new SmallFireball(level, this, dir);
 		bolt.setPos(start.x, start.y, start.z);
 		level.addFreshEntity(bolt);
@@ -227,6 +231,11 @@ public class CinderSentinelEntity extends Monster {
 			}
 			double distSq = this.mob.distanceToSqr(target);
 			return distSq >= 36.0 && distSq <= 324.0;
+		}
+
+		@Override
+		public void stop() {
+			this.mob.getMoveControl().strafe(0.0F, 0.0F);
 		}
 
 		@Override

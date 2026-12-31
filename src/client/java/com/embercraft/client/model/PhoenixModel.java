@@ -13,7 +13,7 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
 /**
- * Brand-new multi-joint Phoenix 3D rig:
+ * Multi-joint Phoenix 3D rig:
  * - Articulated neck + head + hinged lowerBeak (opens on screech & barrage)
  * - 3-segment wings (shoulder -> inner -> outer primary feathers) for realistic wave wingbeats
  * - Articulated talons (tucked in flight, extended when landing/perched)
@@ -130,89 +130,274 @@ public class PhoenixModel extends EntityModel<PhoenixEntity> {
 		return LayerDefinition.create(mesh, 128, 128);
 	}
 
+	public ModelPart root() {
+		return this.root;
+	}
+
+	private static float smoothstep(float t) {
+		float clamped = Mth.clamp(t, 0.0F, 1.0F);
+		return clamped * clamped * (3.0F - 2.0F * clamped);
+	}
+
+	private void resetPose() {
+		this.body.xRot = 0.0F;
+		this.body.yRot = 0.0F;
+		this.body.zRot = 0.0F;
+		this.body.y = 6.0F;
+		this.body.z = 0.0F;
+		this.neck.xRot = 0.0F;
+		this.neck.yRot = 0.0F;
+		this.head.xRot = 0.0F;
+		this.head.yRot = 0.0F;
+		this.lowerBeak.xRot = 0.0F;
+		this.talons.xRot = 1.05F; // Tucked sleekly in flight by default
+		this.leftShoulder.xRot = 0.0F;
+		this.leftShoulder.yRot = 0.0F;
+		this.leftShoulder.zRot = 0.0F;
+		this.leftWingInner.xRot = 0.0F;
+		this.leftWingInner.yRot = 0.0F;
+		this.leftWingInner.zRot = 0.0F;
+		this.leftWingTip.xRot = 0.0F;
+		this.leftWingTip.yRot = 0.0F;
+		this.leftWingTip.zRot = 0.0F;
+		this.rightShoulder.xRot = 0.0F;
+		this.rightShoulder.yRot = 0.0F;
+		this.rightShoulder.zRot = 0.0F;
+		this.rightWingInner.xRot = 0.0F;
+		this.rightWingInner.yRot = 0.0F;
+		this.rightWingInner.zRot = 0.0F;
+		this.rightWingTip.xRot = 0.0F;
+		this.rightWingTip.yRot = 0.0F;
+		this.rightWingTip.zRot = 0.0F;
+		this.tailCenter.xRot = 0.0F;
+		this.tailCenterTip.xRot = 0.0F;
+		this.tailLeft.xRot = 0.0F;
+		this.tailRight.xRot = 0.0F;
+	}
+
 	@Override
 	public void setupAnim(PhoenixEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F) * 0.45F;
-		this.head.xRot = headPitch * ((float) Math.PI / 180.0F) * 0.45F;
-		this.neck.xRot = 0.0F;
-		this.lowerBeak.xRot = 0.0F;
-		this.body.zRot = 0.0F;
-		this.body.yRot = 0.0F;
-		this.leftShoulder.yRot = 0.0F;
-		this.rightShoulder.yRot = 0.0F;
-		this.talons.xRot = 1.05F; // Tucked sleekly in flight by default
+		resetPose();
+		this.head.yRot = Mth.clamp(netHeadYaw, -70.0F, 70.0F) * ((float) Math.PI / 180.0F) * 0.45F;
+		this.head.xRot = Mth.clamp(headPitch, -55.0F, 55.0F) * ((float) Math.PI / 180.0F) * 0.45F;
+		float partialTick = Mth.clamp(ageInTicks - entity.tickCount, 0.0F, 1.0F);
 
-		// 1. 80-tick Rebirth from the Ashes animation
-		if (entity.isRebirthing()) {
-			int t = entity.getRebirthTicks();
-			if (t < 35) {
-				float fold = Math.min(1.0F, t / 20.0F);
-				this.body.xRot = 0.45F * fold;
-				this.body.y = 6.0F + 5.0F * fold;
-				this.leftShoulder.zRot = 0.85F * fold;
-				this.rightShoulder.zRot = -0.85F * fold;
-				this.leftWingInner.zRot = 0.85F * fold;
-				this.rightWingInner.zRot = -0.85F * fold;
-				this.leftWingTip.zRot = 0.7F * fold;
-				this.rightWingTip.zRot = -0.7F * fold;
-				this.body.yRot = t * 0.05F;
-				this.tailCenter.xRot = -0.55F * fold;
-				this.tailCenterTip.xRot = -0.35F * fold;
-				this.tailLeft.xRot = -0.45F * fold;
-				this.tailRight.xRot = -0.45F * fold;
-			} else if (t < 60) {
-				float shake = Mth.sin(t * 2.2F) * 0.09F;
-				float spread = 1.0F - ((t - 35.0F) / 25.0F) * 0.7F;
-				this.body.xRot = 0.25F * spread;
-				this.body.y = 8.0F - (t - 35.0F) * 0.1F;
-				this.leftShoulder.zRot = 0.75F * spread + shake;
-				this.rightShoulder.zRot = -0.75F * spread - shake;
-				this.leftWingInner.zRot = 0.7F * spread + shake;
-				this.rightWingInner.zRot = -0.7F * spread - shake;
-				this.leftWingTip.zRot = 0.55F * spread;
-				this.rightWingTip.zRot = -0.55F * spread;
-				this.body.yRot = t * 0.18F;
-				this.lowerBeak.xRot = 0.45F;
+		// 0. 100-tick Lava Emergence animation (bowed head rises FIRST -> body uncurls -> poised -> parrot screech & takeoff)
+		if (entity.isEmerging()) {
+			float t = Mth.clamp(entity.getEmergeTicks() + partialTick, 0.0F, 100.0F);
+			if (t < 25.0F) {
+				float ease = smoothstep(t / 25.0F);
+				// Negative body.xRot pitches HEAD (-Z) UP and keeps TAIL (+Z) submerged in lava!
+				this.body.xRot = -0.85F;
+				this.body.y = Mth.lerp(ease, 13.0F, 11.5F);
+				// Positive neck/head xRot gently bows the head forward as it breaks the lava surface
+				this.neck.xRot = 0.55F;
+				this.head.xRot = 0.25F;
+				this.leftShoulder.yRot = -1.50F;
+				this.rightShoulder.yRot = 1.50F;
+				this.leftShoulder.zRot = -0.05F;
+				this.rightShoulder.zRot = 0.05F;
+				this.leftWingInner.yRot = -0.05F;
+				this.rightWingInner.yRot = 0.05F;
+				this.leftWingInner.zRot = -0.05F;
+				this.rightWingInner.zRot = 0.05F;
+				this.leftWingTip.yRot = -0.02F;
+				this.rightWingTip.yRot = 0.02F;
+				this.leftWingTip.zRot = -0.05F;
+				this.rightWingTip.zRot = 0.05F;
+				this.tailCenter.xRot = 0.15F;
+				this.tailCenterTip.xRot = 0.05F;
+				this.tailLeft.xRot = 0.12F;
+				this.tailRight.xRot = 0.12F;
+			} else if (t < 55.0F) {
+				float ease = smoothstep((t - 25.0F) / 30.0F);
+				this.body.xRot = Mth.lerp(ease, -0.85F, -0.25F);
+				this.body.y = Mth.lerp(ease, 11.5F, 8.5F);
+				this.neck.xRot = Mth.lerp(ease, 0.55F, 0.08F);
+				this.head.xRot = Mth.lerp(ease, 0.25F, -0.08F);
+				this.leftShoulder.yRot = -1.50F;
+				this.rightShoulder.yRot = 1.50F;
+				this.leftShoulder.zRot = Mth.lerp(ease, -0.05F, 0.12F);
+				this.rightShoulder.zRot = -this.leftShoulder.zRot;
+				this.leftWingInner.yRot = -0.05F;
+				this.rightWingInner.yRot = 0.05F;
+				this.leftWingInner.zRot = -0.05F;
+				this.rightWingInner.zRot = 0.05F;
+				this.leftWingTip.yRot = -0.02F;
+				this.rightWingTip.yRot = 0.02F;
+				this.leftWingTip.zRot = -0.05F;
+				this.rightWingTip.zRot = 0.05F;
+				this.tailCenter.xRot = Mth.lerp(ease, 0.15F, 0.25F);
+				this.tailCenterTip.xRot = 0.05F;
+				this.tailLeft.xRot = Mth.lerp(ease, 0.12F, 0.22F);
+				this.tailRight.xRot = Mth.lerp(ease, 0.12F, 0.22F);
+			} else if (t < 80.0F) {
+				float ease = smoothstep((t - 55.0F) / 25.0F);
+				float sway = Mth.sin((t - 55.0F) * 0.2F) * (1.0F - ease * 0.5F);
+				this.body.xRot = -0.25F + sway * 0.04F;
+				this.body.y = 8.5F + sway * 0.3F;
+				this.neck.xRot = 0.08F;
+				this.head.xRot = -0.08F;
+				this.leftShoulder.yRot = Mth.lerp(ease, -1.50F, -0.25F);
+				this.rightShoulder.yRot = -this.leftShoulder.yRot;
+				this.leftShoulder.zRot = Mth.lerp(ease, 0.12F, -0.25F);
+				this.rightShoulder.zRot = -this.leftShoulder.zRot;
+				this.leftWingInner.yRot = Mth.lerp(ease, -0.05F, 0.0F);
+				this.rightWingInner.yRot = -this.leftWingInner.yRot;
+				this.leftWingInner.zRot = Mth.lerp(ease, -0.05F, 0.0F);
+				this.rightWingInner.zRot = -this.leftWingInner.zRot;
+				this.leftWingTip.yRot = Mth.lerp(ease, -0.02F, 0.0F);
+				this.rightWingTip.yRot = -this.leftWingTip.yRot;
+				this.leftWingTip.zRot = Mth.lerp(ease, -0.05F, 0.0F);
+				this.rightWingTip.zRot = -this.leftWingTip.zRot;
+				this.lowerBeak.xRot = ease * 0.22F;
+				this.tailCenter.xRot = Mth.lerp(ease, 0.25F, 0.12F);
+				this.tailCenterTip.xRot = Mth.lerp(ease, 0.05F, 0.02F);
+				this.tailLeft.xRot = Mth.lerp(ease, 0.22F, 0.10F);
+				this.tailRight.xRot = Mth.lerp(ease, 0.22F, 0.10F);
 			} else {
-				float open = Math.min(1.0F, (t - 60.0F) / 10.0F);
-				this.body.xRot = -0.35F * open;
-				this.body.y = 5.0F - open * 2.5F;
-				this.leftShoulder.zRot = -0.25F * open + Mth.sin(t * 0.6F) * 0.15F;
-				this.rightShoulder.zRot = 0.25F * open - Mth.sin(t * 0.6F) * 0.15F;
+				float p = (t - 80.0F) / 20.0F;
+				float ease = smoothstep(p);
+				float beat = Mth.sin((t - 80.0F) * 0.65F) * 0.50F;
+				this.body.xRot = Mth.lerp(ease, -0.25F, 0.0F);
+				this.body.y = Mth.lerp(ease, 8.5F, 6.0F);
+				this.neck.xRot = Mth.lerp(ease, 0.08F, -0.10F);
+				this.head.xRot = Mth.lerp(ease, -0.08F, -0.04F);
+				this.lowerBeak.xRot = Mth.lerp(ease, 0.22F, 0.58F) * (1.0F - p * 0.35F);
+				this.leftShoulder.yRot = Mth.lerp(ease, -0.25F, 0.0F);
+				this.rightShoulder.yRot = -this.leftShoulder.yRot;
+				this.leftShoulder.zRot = -0.25F + beat;
+				this.rightShoulder.zRot = 0.25F - beat;
+				this.leftWingInner.zRot = beat * 0.5F;
+				this.rightWingInner.zRot = -beat * 0.5F;
+				this.leftWingTip.zRot = beat * 0.4F;
+				this.rightWingTip.zRot = -beat * 0.4F;
+				this.tailCenter.xRot = Mth.lerp(ease, 0.12F, -0.06F);
+				this.tailCenterTip.xRot = Mth.lerp(ease, 0.02F, 0.0F);
+				this.tailLeft.xRot = Mth.lerp(ease, 0.10F, -0.05F);
+				this.tailRight.xRot = Mth.lerp(ease, 0.10F, -0.05F);
+			}
+			return;
+		}
+
+		// 1. 80-tick Rebirth from the Ashes animation (C0-continuous fractional tick interpolation)
+		if (entity.isRebirthing()) {
+			float t = Mth.clamp(entity.getRebirthTicks() + partialTick, 0.0F, 80.0F);
+			if (t < 35.0F) {
+				float fold = smoothstep(t / 35.0F);
+				this.body.xRot = 0.42F * fold;
+				this.body.y = 6.0F + 3.5F * fold;
+				this.neck.xRot = 0.22F * fold;
+				this.leftShoulder.yRot = -0.95F * fold;
+				this.rightShoulder.yRot = 0.95F * fold;
+				this.leftShoulder.zRot = 0.35F * fold;
+				this.rightShoulder.zRot = -0.35F * fold;
+				this.leftWingInner.zRot = 0.25F * fold;
+				this.rightWingInner.zRot = -0.25F * fold;
+				this.leftWingTip.zRot = 0.20F * fold;
+				this.rightWingTip.zRot = -0.20F * fold;
+				this.body.yRot = t * 0.05F;
+				this.tailCenter.xRot = -0.30F * fold;
+				this.tailCenterTip.xRot = -0.18F * fold;
+				this.tailLeft.xRot = -0.24F * fold;
+				this.tailRight.xRot = -0.24F * fold;
+			} else if (t < 60.0F) {
+				float p = (t - 35.0F) / 25.0F;
+				float ease = smoothstep(p);
+				float shake = Mth.sin((t - 35.0F) * 2.1F) * 0.08F * ease;
+				this.body.xRot = Mth.lerp(ease, 0.42F, 0.0F);
+				this.body.y = Mth.lerp(ease, 9.5F, 5.5F);
+				this.neck.xRot = Mth.lerp(ease, 0.22F, -0.05F);
+				this.leftShoulder.yRot = Mth.lerp(ease, -0.95F, 0.0F);
+				this.rightShoulder.yRot = -this.leftShoulder.yRot;
+				this.leftShoulder.zRot = Mth.lerp(ease, 0.35F, 0.0F) + shake;
+				this.rightShoulder.zRot = -this.leftShoulder.zRot;
+				this.leftWingInner.zRot = Mth.lerp(ease, 0.25F, 0.0F) + shake;
+				this.rightWingInner.zRot = -this.leftWingInner.zRot;
+				this.leftWingTip.zRot = Mth.lerp(ease, 0.20F, 0.0F);
+				this.rightWingTip.zRot = -this.leftWingTip.zRot;
+				this.body.yRot = 1.75F + (t - 35.0F) * 0.16F;
+				this.lowerBeak.xRot = 0.45F * ease;
+				this.tailCenter.xRot = Mth.lerp(ease, -0.30F, 0.05F);
+				this.tailCenterTip.xRot = Mth.lerp(ease, -0.18F, 0.04F);
+				this.tailLeft.xRot = Mth.lerp(ease, -0.24F, 0.04F);
+				this.tailRight.xRot = Mth.lerp(ease, -0.24F, 0.04F);
+			} else {
+				float open = smoothstep((t - 60.0F) / 12.0F);
+				float flap = Mth.sin((t - 60.0F) * 0.6F) * 0.18F * open;
+				this.body.xRot = -0.32F * open;
+				this.body.y = Mth.lerp(open, 5.5F, 3.0F);
+				this.neck.xRot = Mth.lerp(open, -0.05F, -0.18F);
+				this.body.yRot = 5.75F + (t - 60.0F) * 0.06F;
+				this.leftShoulder.zRot = -0.25F * open + flap;
+				this.rightShoulder.zRot = 0.25F * open - flap;
 				this.leftWingInner.zRot = -0.18F * open;
 				this.rightWingInner.zRot = 0.18F * open;
 				this.leftWingTip.zRot = -0.15F * open;
 				this.rightWingTip.zRot = 0.15F * open;
-				this.lowerBeak.xRot = 0.65F * open;
-				this.tailCenter.xRot = 0.35F * open;
-				this.tailCenterTip.xRot = 0.22F * open;
-				this.tailLeft.xRot = 0.25F * open;
-				this.tailRight.xRot = 0.25F * open;
+				this.lowerBeak.xRot = Mth.lerp(open, 0.45F, 0.65F);
+				this.tailCenter.xRot = Mth.lerp(open, 0.05F, 0.30F);
+				this.tailCenterTip.xRot = Mth.lerp(open, 0.04F, 0.18F);
+				this.tailLeft.xRot = Mth.lerp(open, 0.04F, 0.22F);
+				this.tailRight.xRot = Mth.lerp(open, 0.04F, 0.22F);
 			}
 			return;
 		}
 
 		int attackState = entity.getAttackState();
 
-		// 2. Regal PERCHED idle animation (upright, wings folded cleanly onto flanks, scanning horizon)
+		// 2. Regal PERCHED idle animation (talons flush on y=24.0, folded wings & tail cleanly above block)
 		if (attackState == PhoenixEntity.ATTACK_PERCHED) {
-			this.body.xRot = -0.82F;
-			this.body.y = 14.5F + Mth.sin(ageInTicks * 0.08F) * 0.35F;
-			this.neck.xRot = 0.65F;
-			this.head.yRot += Mth.sin(ageInTicks * 0.055F) * 0.35F;
-			this.talons.xRot = 0.82F;
-			this.leftShoulder.zRot = 1.15F;
-			this.rightShoulder.zRot = -1.15F;
-			this.leftShoulder.yRot = -0.65F;
-			this.rightShoulder.yRot = 0.65F;
-			this.leftWingInner.zRot = 0.25F;
-			this.rightWingInner.zRot = -0.25F;
-			this.leftWingTip.zRot = 0.3F;
-			this.rightWingTip.zRot = -0.3F;
-			this.tailCenter.xRot = 0.45F + Mth.sin(ageInTicks * 0.1F) * 0.08F;
-			this.tailCenterTip.xRot = 0.15F;
-			this.tailLeft.xRot = 0.38F;
-			this.tailRight.xRot = 0.38F;
+			float breath = Mth.sin(ageInTicks * 0.08F);
+			this.body.xRot = -0.62F;
+			this.body.y = 11.25F;
+			this.neck.xRot = 0.50F + breath * 0.04F;
+			this.head.yRot += Mth.sin(ageInTicks * 0.055F) * 0.32F;
+			this.talons.xRot = 0.62F;
+			this.leftShoulder.yRot = -1.42F;
+			this.rightShoulder.yRot = 1.42F;
+			this.leftShoulder.zRot = 0.45F;
+			this.rightShoulder.zRot = -0.45F;
+			this.leftWingInner.yRot = -0.08F;
+			this.rightWingInner.yRot = 0.08F;
+			this.leftWingInner.zRot = -0.25F;
+			this.rightWingInner.zRot = 0.25F;
+			this.leftWingTip.yRot = -0.05F;
+			this.rightWingTip.yRot = 0.05F;
+			this.leftWingTip.zRot = -0.20F;
+			this.rightWingTip.zRot = 0.20F;
+			this.tailCenter.xRot = 0.68F + Mth.sin(ageInTicks * 0.1F) * 0.05F;
+			this.tailCenterTip.xRot = 0.08F;
+			this.tailLeft.xRot = 0.64F;
+			this.tailRight.xRot = 0.64F;
+			return;
+		}
+
+		// 2b. Grounded exhausted resting animation (talons flush on y=24.0, wings & tail cleanly above floor)
+		if (attackState == PhoenixEntity.ATTACK_RESTING) {
+			float pant = Mth.sin(ageInTicks * 0.28F);
+			this.body.xRot = 0.18F + pant * 0.025F;
+			this.body.y = 11.45F - Math.max(0.0F, pant) * 0.12F;
+			this.neck.xRot = -0.06F + pant * 0.05F;
+			this.head.xRot = -0.14F;
+			this.lowerBeak.xRot = 0.20F + Math.max(0.0F, pant) * 0.16F;
+			this.talons.xRot = -0.45F;
+			this.leftShoulder.yRot = -1.42F;
+			this.rightShoulder.yRot = 1.42F;
+			this.leftShoulder.zRot = 0.18F;
+			this.rightShoulder.zRot = -0.18F;
+			this.leftWingInner.yRot = -0.05F;
+			this.rightWingInner.yRot = 0.05F;
+			this.leftWingInner.zRot = -0.05F;
+			this.rightWingInner.zRot = 0.05F;
+			this.leftWingTip.yRot = -0.05F;
+			this.rightWingTip.yRot = 0.05F;
+			this.leftWingTip.zRot = -0.05F;
+			this.rightWingTip.zRot = 0.05F;
+			this.tailCenter.xRot = -0.14F;
+			this.tailCenterTip.xRot = 0.04F;
+			this.tailLeft.xRot = -0.12F;
+			this.tailRight.xRot = -0.12F;
 			return;
 		}
 
@@ -253,6 +438,18 @@ public class PhoenixModel extends EntityModel<PhoenixEntity> {
 			this.rightWingInner.zRot = -Mth.sin(ageInTicks * 0.68F - 0.5F) * 0.4F;
 			this.leftWingTip.zRot = fast * 0.3F;
 			this.rightWingTip.zRot = -fast * 0.3F;
+		} else if (attackState == PhoenixEntity.ATTACK_DESCENDING_REST) {
+			// Tired slow wingbeats descending to rest on the ground
+			this.body.xRot = 0.12F;
+			this.neck.xRot = 0.18F;
+			this.talons.xRot = 0.10F;
+			float tired = Mth.sin(ageInTicks * 0.13F) * 0.25F;
+			this.leftShoulder.zRot = -0.10F + tired;
+			this.rightShoulder.zRot = 0.10F - tired;
+			this.leftWingInner.zRot = tired * 0.5F;
+			this.rightWingInner.zRot = -tired * 0.5F;
+			this.leftWingTip.zRot = 0.18F;
+			this.rightWingTip.zRot = -0.18F;
 		} else if (attackState == PhoenixEntity.ATTACK_SEEKING_PERCH) {
 			// Descending glide with extended talons ready to land
 			this.body.xRot = -0.22F;

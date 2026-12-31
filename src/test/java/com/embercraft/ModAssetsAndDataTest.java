@@ -1,5 +1,6 @@
 package com.embercraft;
 
+import com.embercraft.advancement.ModCriteria;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -10,6 +11,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -158,6 +160,8 @@ class ModAssetsAndDataTest {
 				String text = Files.readString(file);
 				assertFalse(text.contains("net.minecraft.client."), "Dedicated-server unsafe client import in " + file);
 				assertFalse(text.contains("com.embercraft.client."), "Dedicated-server unsafe client class ref in " + file);
+				assertFalse(text.contains("EnvType.CLIENT"), "Dedicated-server unsafe EnvType.CLIENT in " + file);
+				assertFalse(text.contains("Minecraft.getInstance"), "Dedicated-server unsafe Minecraft.getInstance in " + file);
 			}
 		}
 	}
@@ -288,6 +292,131 @@ class ModAssetsAndDataTest {
 		Path iconPath = RESOURCES.resolve(iconRelPath);
 		assertTrue(Files.exists(iconPath), "Missing icon at " + iconPath);
 		assertTrue(Files.size(iconPath) > 0, "Empty icon file");
+	}
+
+	@Test
+	void recipeUnlockAdvancementsReferenceExistingRecipesAndValidParentsAndEvents() throws IOException {
+		Set<String> validEvents = Set.of(
+			ModCriteria.EVENT_AUTO_SMELT,
+			ModCriteria.EVENT_SOLAR_FLARE,
+			ModCriteria.EVENT_CHARM_RESCUE,
+			ModCriteria.EVENT_PHOENIX_REBIRTH,
+			ModCriteria.EVENT_SLAY_SOVEREIGN,
+			ModCriteria.EVENT_SLAY_PHOENIX
+		);
+
+		Path advRecipesDir = DATA.resolve("advancement/recipes");
+		try (Stream<Path> paths = Files.list(advRecipesDir)) {
+			List<Path> files = paths.filter(p -> p.toString().endsWith(".json")).toList();
+			assertFalse(files.isEmpty());
+			for (Path file : files) {
+				JsonObject obj = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+				for (JsonElement recipeEl : obj.getAsJsonObject("rewards").getAsJsonArray("recipes")) {
+					String id = recipeEl.getAsString();
+					assertTrue(id.startsWith("embercraft:"), "Unexpected recipe namespace: " + id);
+					String name = id.substring("embercraft:".length());
+					assertTrue(Files.exists(DATA.resolve("recipe/" + name + ".json")),
+						"Advancement " + file + " references missing recipe " + id);
+				}
+			}
+		}
+
+		for (String advId : ADVANCEMENT_IDS) {
+			JsonObject obj = JsonParser.parseString(Files.readString(DATA.resolve("advancement/" + advId + ".json"))).getAsJsonObject();
+			if (obj.has("parent")) {
+				String parent = obj.get("parent").getAsString();
+				if (parent.startsWith("embercraft:")) {
+					String parentName = parent.substring("embercraft:".length());
+					assertTrue(Files.exists(DATA.resolve("advancement/" + parentName + ".json")),
+						"Advancement " + advId + " references missing parent " + parent);
+				}
+			}
+			for (Map.Entry<String, JsonElement> entry : obj.getAsJsonObject("criteria").entrySet()) {
+				JsonObject criterion = entry.getValue().getAsJsonObject();
+				if ("embercraft:ember_event".equals(criterion.get("trigger").getAsString())) {
+					String ev = criterion.getAsJsonObject("conditions").get("event").getAsString();
+					assertTrue(validEvents.contains(ev), "Advancement " + advId + " uses unknown event: " + ev);
+				}
+			}
+		}
+	}
+
+	@Test
+	void minecraftTagsReferenceOnlyKnownEmbercraftIds() throws IOException {
+		Set<String> validIds = new HashSet<>();
+		validIds.addAll(BLOCK_IDS);
+		validIds.addAll(ITEM_IDS);
+		validIds.addAll(ENCHANTMENT_IDS);
+
+		Path mcTags = RESOURCES.resolve("data/minecraft/tags");
+		try (Stream<Path> paths = Files.walk(mcTags)) {
+			List<Path> files = paths.filter(p -> p.toString().endsWith(".json")).toList();
+			assertFalse(files.isEmpty());
+			for (Path file : files) {
+				JsonObject obj = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+				for (JsonElement val : obj.getAsJsonArray("values")) {
+					String ref = val.getAsString();
+					if (ref.startsWith("embercraft:")) {
+						String name = ref.substring("embercraft:".length());
+						assertTrue(validIds.contains(name), "Tag " + file + " references unknown id: " + ref);
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	void codexScreenIsSafeOn121AndRecipesMatchDataJson() throws IOException {
+		Path codexFile = Path.of("src/client/java/com/embercraft/client/screen/EmberCodexScreen.java");
+		String source = Files.readString(codexFile);
+
+		// Regression guard: calling this.renderBackground inside render() crashes Minecraft 1.21.1 with Can only blur once per frame
+		int renderIdx = source.indexOf("public void render(");
+		assertTrue(renderIdx >= 0, "Could not locate render() in EmberCodexScreen");
+		String renderBody = source.substring(renderIdx, source.indexOf("private void drawSlot("));
+		assertFalse(renderBody.contains("this.renderBackground("), "EmberCodexScreen.render() must not call this.renderBackground()");
+		assertTrue(source.contains("public void renderBackground("), "EmberCodexScreen should override renderBackground()");
+
+		// Verify fixed recipe displays and translations match actual recipe JSONs
+		assertTrue(source.contains("Items.IRON_INGOT") && source.contains("Items.COAL"),
+			"Codex page 1 must show Iron Ingot and Coal for Blazing Ingot");
+		assertTrue(source.contains("new ItemStack[]{e, ing, e, cry, ing, cry, e, s(Items.STICK), e}"),
+			"Codex page 2 must match inferno_blade.json");
+		assertTrue(source.contains("new ItemStack[]{ing, blk, ing, ing, rod, ing, e, rod, e}"),
+			"Codex page 3 must match cinder_hammer.json");
+
+		JsonObject en = JsonParser.parseString(Files.readString(ASSETS.resolve("lang/en_us.json"))).getAsJsonObject();
+		JsonObject tr = JsonParser.parseString(Files.readString(ASSETS.resolve("lang/tr_tr.json"))).getAsJsonObject();
+		assertTrue(en.get("codex.embercraft.p1.body").getAsString().contains("Iron Ingot"));
+		assertFalse(en.get("codex.embercraft.p1.body").getAsString().contains("Gold Ingot"));
+		assertTrue(tr.get("codex.embercraft.p1.body").getAsString().contains("Demir Külçesi"));
+		assertFalse(tr.get("codex.embercraft.p1.body").getAsString().contains("Altın"));
+	}
+
+	@Test
+	void bossAndEggLootTablesGuaranteeExpectedDrops() throws IOException {
+		String phoenixLoot = Files.readString(DATA.resolve("loot_table/entities/phoenix.json"));
+		assertTrue(phoenixLoot.contains("embercraft:phoenix_heart"));
+		assertTrue(phoenixLoot.contains("embercraft:undying_ember_heart"));
+
+		String sovereignLoot = Files.readString(DATA.resolve("loot_table/entities/ember_sovereign.json"));
+		assertTrue(sovereignLoot.contains("embercraft:undying_ember_heart"));
+
+		JsonObject eggLoot = JsonParser.parseString(Files.readString(DATA.resolve("loot_table/blocks/phoenix_egg.json"))).getAsJsonObject();
+		String eggConds = eggLoot.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("conditions").toString();
+		assertTrue(eggConds.contains("minecraft:block_state_property"));
+		assertTrue(eggConds.contains("\"part_x\":\"0\""));
+		assertTrue(eggConds.contains("\"part_y\":\"0\""));
+		assertTrue(eggConds.contains("\"part_z\":\"0\""));
+	}
+
+	@Test
+	void moltenVeinEnchantmentTargetsOnlyEmberPickaxe() throws IOException {
+		JsonObject moltenVein = JsonParser.parseString(
+			Files.readString(DATA.resolve("enchantment/molten_vein.json"))
+		).getAsJsonObject();
+		assertEquals("embercraft:ember_pickaxe", moltenVein.get("supported_items").getAsString(),
+			"Molten Vein must only support embercraft:ember_pickaxe");
 	}
 
 	private static int[] readPngDimensions(Path pngPath) throws IOException {

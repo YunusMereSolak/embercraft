@@ -4,7 +4,6 @@ import com.embercraft.block.ModBlocks;
 import com.embercraft.entity.ModEntities;
 import com.embercraft.entity.PhoenixEntity;
 import com.embercraft.mechanics.FireMechanics;
-import com.embercraft.sound.ModSounds;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -20,6 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidState;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -48,7 +48,7 @@ public final class PhoenixEggSummonHandler {
 			return;
 		}
 		if (gameTime % 200 == 0 && !LAST_HINT_TICK.isEmpty()) {
-			LAST_HINT_TICK.entrySet().removeIf(e -> (gameTime - e.getValue()) > 200L);
+			LAST_HINT_TICK.entrySet().removeIf(e -> gameTime < e.getValue() || (gameTime - e.getValue()) > 200L);
 		}
 
 		List<? extends ItemEntity> eggs = level.getEntities(
@@ -67,27 +67,106 @@ public final class PhoenixEggSummonHandler {
 			boolean canSeeSky = level.canSeeSky(pos.above()) || level.canSeeSky(pos.above(2));
 			int seaLevel = level.getSeaLevel();
 
-			if (FireMechanics.isSurfaceLavaValid(isOverworld, canSeeSky, pos.getY(), seaLevel)) {
-				LAST_HINT_TICK.remove(eggEntity.getUUID());
-				summonPhoenix(level, eggEntity, pos);
-			} else {
-				long last = LAST_HINT_TICK.getOrDefault(eggEntity.getUUID(), -100L);
-				if (gameTime - last >= 60L) {
-					LAST_HINT_TICK.put(eggEntity.getUUID(), gameTime);
-					level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.7F, 0.65F);
-					level.sendParticles(ParticleTypes.SMOKE, eggEntity.getX(), eggEntity.getY() + 0.4, eggEntity.getZ(), 6, 0.25, 0.2, 0.25, 0.02);
-					Player hintTarget = eggEntity.getOwner() instanceof Player owner && owner.isAlive()
-						? owner
-						: level.getNearestPlayer(eggEntity, 12.0);
-					if (hintTarget != null) {
-						hintTarget.displayClientMessage(Component.translatable("message.embercraft.phoenix_egg_needs_surface_lava"), true);
-					}
-				}
+			if (!FireMechanics.isSurfaceLavaValid(isOverworld, canSeeSky, pos.getY(), seaLevel)) {
+				emitHint(level, eggEntity, pos, gameTime, "message.embercraft.phoenix_egg_needs_surface_lava");
+				continue;
+			}
+
+			BlockPos poolOrigin = findValidTwoByTwoLavaOrigin(level, pos);
+			if (poolOrigin == null) {
+				emitHint(level, eggEntity, pos, gameTime, "message.embercraft.phoenix_egg_needs_2x2_lava");
+				continue;
+			}
+
+			LAST_HINT_TICK.remove(eggEntity.getUUID());
+			summonPhoenix(level, eggEntity, poolOrigin);
+		}
+	}
+
+	private static void emitHint(ServerLevel level, ItemEntity eggEntity, BlockPos pos, long gameTime, String translationKey) {
+		long last = LAST_HINT_TICK.getOrDefault(eggEntity.getUUID(), -100L);
+		if (gameTime < last || (gameTime - last) >= 60L) {
+			LAST_HINT_TICK.put(eggEntity.getUUID(), gameTime);
+			level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.7F, 0.65F);
+			level.sendParticles(ParticleTypes.SMOKE, eggEntity.getX(), eggEntity.getY() + 0.4, eggEntity.getZ(), 6, 0.25, 0.2, 0.25, 0.02);
+			Player hintTarget = eggEntity.getOwner() instanceof Player owner && owner.isAlive()
+				? owner
+				: level.getNearestPlayer(eggEntity, 12.0);
+			if (hintTarget != null) {
+				hintTarget.displayClientMessage(Component.translatable(translationKey), true);
 			}
 		}
 	}
 
+	@Nullable
+	public static BlockPos findValidTwoByTwoLavaOrigin(ServerLevel level, BlockPos pos) {
+		BlockPos fallback = null;
+		for (int ox = -1; ox <= 0; ox++) {
+			for (int oz = -1; oz <= 0; oz++) {
+				BlockPos origin = pos.offset(ox, 0, oz);
+				if (!isTwoByTwoLava(level, origin)) {
+					continue;
+				}
+				if (hasClearEmergenceColumn(level, origin)) {
+					return origin;
+				}
+				if (fallback == null) {
+					fallback = origin;
+				}
+			}
+		}
+		return fallback;
+	}
+
+	private static boolean isTwoByTwoLava(ServerLevel level, BlockPos origin) {
+		for (int dx = 0; dx <= 1; dx++) {
+			for (int dz = 0; dz <= 1; dz++) {
+				BlockPos check = origin.offset(dx, 0, dz);
+				if (!level.isLoaded(check) || !level.getFluidState(check).is(FluidTags.LAVA)) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private static boolean hasClearEmergenceColumn(ServerLevel level, BlockPos origin) {
+		for (int dx = 0; dx <= 1; dx++) {
+			for (int dz = 0; dz <= 1; dz++) {
+				for (int dy = 1; dy <= 3; dy++) {
+					if (level.getBlockState(origin.offset(dx, dy, dz)).blocksMotion()) {
+						return false;
+					}
+				}
+			}
+		}
+		return true;
+	}
+
 	public static PhoenixEntity summonPhoenix(ServerLevel level, ItemEntity eggEntity, BlockPos lavaPos) {
+		PhoenixEntity phoenix = ModEntities.PHOENIX.create(level);
+		if (phoenix == null) {
+			return null;
+		}
+		BlockPos poolOrigin = findValidTwoByTwoLavaOrigin(level, lavaPos);
+		double sx = poolOrigin != null ? poolOrigin.getX() + 1.0 : lavaPos.getX() + 0.5;
+		double sy = lavaPos.getY() + 0.85;
+		double sz = poolOrigin != null ? poolOrigin.getZ() + 1.0 : lavaPos.getZ() + 0.5;
+
+		Player nearest = level.getNearestPlayer(sx, sy, sz, 24.0, false);
+		if (nearest != null) {
+			double dx = nearest.getX() - sx;
+			double dz = nearest.getZ() - sz;
+			float yaw = (float) (Math.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
+			phoenix.setYRot(yaw);
+			phoenix.yBodyRot = yaw;
+			phoenix.yHeadRot = yaw;
+		}
+		phoenix.startLavaEmergence(sx, sy, sz);
+		if (!level.addFreshEntity(phoenix)) {
+			return null;
+		}
+
 		ItemStack stack = eggEntity.getItem();
 		stack.shrink(1);
 		if (stack.isEmpty()) {
@@ -96,23 +175,10 @@ public final class PhoenixEggSummonHandler {
 			eggEntity.setItem(stack);
 		}
 
-		PhoenixEntity phoenix = ModEntities.PHOENIX.create(level);
-		if (phoenix != null) {
-			double sx = lavaPos.getX() + 0.5;
-			double sy = lavaPos.getY() + 3.0;
-			double sz = lavaPos.getZ() + 0.5;
-			phoenix.moveTo(sx, sy, sz, level.random.nextFloat() * 360.0F, 0.0F);
-			level.addFreshEntity(phoenix);
-
-			level.playSound(null, lavaPos, ModSounds.PHOENIX_REBIRTH_BURST, SoundSource.HOSTILE, 1.8F, 0.95F);
-			level.playSound(null, lavaPos, ModSounds.PHOENIX_SCREECH, SoundSource.HOSTILE, 1.6F, 1.0F);
-
-			for (int y = 0; y < 12; y++) {
-				level.sendParticles(ParticleTypes.FLAME, sx, lavaPos.getY() + y * 0.6, sz, 14, 0.6, 0.2, 0.6, 0.08);
-			}
-			level.sendParticles(ParticleTypes.END_ROD, sx, sy + 1.0, sz, 40, 1.5, 1.2, 1.5, 0.12);
-			level.sendParticles(ParticleTypes.LAVA, sx, lavaPos.getY() + 1.0, sz, 30, 0.9, 0.5, 0.9, 0.1);
-		}
+		level.playSound(null, lavaPos, SoundEvents.BUCKET_EMPTY_LAVA, SoundSource.HOSTILE, 1.4F, 0.75F);
+		level.playSound(null, lavaPos, SoundEvents.LAVA_EXTINGUISH, SoundSource.HOSTILE, 1.0F, 0.85F);
+		level.sendParticles(ParticleTypes.LAVA, sx, sy + 0.2, sz, 28, 0.9, 0.35, 0.9, 0.1);
+		level.sendParticles(ParticleTypes.FLAME, sx, sy + 0.3, sz, 24, 0.8, 0.3, 0.8, 0.06);
 		return phoenix;
 	}
 }

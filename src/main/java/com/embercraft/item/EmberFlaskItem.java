@@ -27,7 +27,7 @@ public class EmberFlaskItem extends Item {
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SPLASH_POTION_THROW, SoundSource.PLAYERS, 0.7F, 0.9F + level.random.nextFloat() * 0.2F);
+		level.playSound(player, player.getX(), player.getY(), player.getZ(), SoundEvents.SPLASH_POTION_THROW, SoundSource.PLAYERS, 0.7F, 0.9F + level.random.nextFloat() * 0.2F);
 
 		if (!level.isClientSide) {
 			EmberFlaskEntity flask = new EmberFlaskEntity(level, player);

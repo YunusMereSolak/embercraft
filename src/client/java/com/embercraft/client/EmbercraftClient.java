@@ -54,15 +54,16 @@ public class EmbercraftClient implements ClientModInitializer {
 		);
 
 		// Embercraft Codex client screen opener (dedicated-server safe)
-		EmberCodexItem.CLIENT_OPEN_CODEX = player ->
-			net.minecraft.client.Minecraft.getInstance().setScreen(new EmberCodexScreen());
+		EmberCodexItem.CLIENT_OPEN_CODEX = player -> {
+			net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+			if (player == mc.player) {
+				mc.setScreen(new EmberCodexScreen());
+			}
+		};
 
 		// Client animation tick, disconnect reset & HUD overlay
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ClientAnimationState.tick());
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-			ClientAnimationState.charmRescueTicks = 0;
-			ClientAnimationState.phoenixFlashTicks = 0;
-		});
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientAnimationState.reset());
 		HudRenderCallback.EVENT.register(EmberHudOverlay::render);
 
 		// Ember Bow pulling animation predicates
@@ -88,6 +89,6 @@ public class EmbercraftClient implements ClientModInitializer {
 			return FireMechanics.canPhoenixHeartIlluminate(isOverworld, canSeeSky, skyLight, entity.blockPosition().getY(), level.getSeaLevel()) ? 0.0F : 1.0F;
 		});
 
-		EmbercraftMod.LOGGER.info("Embercraft 2.0 client initialized with custom models, animations & HUD.");
+		EmbercraftMod.LOGGER.info("Embercraft 2.1 client initialized with custom models, animations & HUD.");
 	}
 }

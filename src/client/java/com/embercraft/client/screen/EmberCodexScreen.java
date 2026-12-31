@@ -65,7 +65,7 @@ public class EmberCodexScreen extends Screen {
 			int col = (i - 1) / 5;
 			int row = (i - 1) % 5;
 			int bx = left + 16 + col * 130;
-			int by = top + 38 + row * 24;
+			int by = top + 34 + row * 23;
 			Button btn = this.addRenderableWidget(
 				Button.builder(Component.translatable(this.pages.get(i).titleKey), b -> setPage(target))
 					.bounds(bx, by, 122, 20).build()
@@ -91,11 +91,10 @@ public class EmberCodexScreen extends Screen {
 	}
 
 	@Override
-	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		this.renderBackground(g, mouseX, mouseY, partialTick);
+	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		super.renderBackground(g, mouseX, mouseY, partialTick);
 		int left = (this.width - BOOK_W) / 2;
 		int top = (this.height - BOOK_H) / 2;
-		this.currentHoverSlots.clear();
 
 		// Ornate dark-leather & parchment book frame
 		g.fill(left - 4, top - 4, left + BOOK_W + 4, top + BOOK_H + 4, 0xFF3B1A12);
@@ -113,6 +112,16 @@ public class EmberCodexScreen extends Screen {
 		g.drawString(this.font, title, left + 18, top + 13, 0xFFFFDF8A, true);
 		String pageNum = (this.pageIndex + 1) + "/" + this.pages.size();
 		g.drawString(this.font, pageNum, left + BOOK_W - 18 - this.font.width(pageNum), top + 13, 0xFFE8C8A0, false);
+	}
+
+	@Override
+	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		super.render(g, mouseX, mouseY, partialTick);
+		int left = (this.width - BOOK_W) / 2;
+		int top = (this.height - BOOK_H) / 2;
+		this.currentHoverSlots.clear();
+
+		CodexPage page = this.pages.get(this.pageIndex);
 
 		if (this.pageIndex > 0) {
 			// Left side: icon + wrapped description text
@@ -157,10 +166,14 @@ public class EmberCodexScreen extends Screen {
 				}
 			}
 		} else {
-			g.drawString(this.font, Component.translatable("codex.embercraft.welcome"), left + 16, top + BOOK_H - 40, 0xFF5A2114, false);
+			List<FormattedCharSequence> welcome = this.font.split(Component.translatable("codex.embercraft.welcome"), BOOK_W - 28);
+			int wy = welcome.size() > 1 ? top + BOOK_H - 44 : top + BOOK_H - 38;
+			for (int i = 0; i < Math.min(2, welcome.size()); i++) {
+				FormattedCharSequence line = welcome.get(i);
+				int lx = left + (BOOK_W - this.font.width(line)) / 2;
+				g.drawString(this.font, line, lx, wy + i * 9, 0xFF5A2114, false);
+			}
 		}
-
-		super.render(g, mouseX, mouseY, partialTick);
 
 		// Hover tooltips for all rendered ItemStacks
 		for (HoverSlot hs : this.currentHoverSlots) {
@@ -200,19 +213,19 @@ public class EmberCodexScreen extends Screen {
 		p.add(new CodexPage(
 			"codex.embercraft.p1.title", "codex.embercraft.p1.sub", "codex.embercraft.p1.body",
 			s(ModItems.BLAZING_INGOT),
-			new ItemStack[]{cry, cry, e, cry, s(Items.GOLD_INGOT), e, e, e, e},
+			new ItemStack[]{cry, cry, e, s(Items.IRON_INGOT), s(Items.COAL), e, e, e, e},
 			ing, "codex.embercraft.p1.extra"
 		));
 		p.add(new CodexPage(
 			"codex.embercraft.p2.title", "codex.embercraft.p2.sub", "codex.embercraft.p2.body",
 			s(ModItems.INFERNO_BLADE),
-			new ItemStack[]{e, ing, e, e, ing, e, e, rod, e},
+			new ItemStack[]{e, ing, e, cry, ing, cry, e, s(Items.STICK), e},
 			s(ModItems.INFERNO_BLADE), "codex.embercraft.p2.extra"
 		));
 		p.add(new CodexPage(
 			"codex.embercraft.p3.title", "codex.embercraft.p3.sub", "codex.embercraft.p3.body",
 			s(ModItems.CINDER_HAMMER),
-			new ItemStack[]{blk, ing, blk, blk, rod, blk, e, rod, e},
+			new ItemStack[]{ing, blk, ing, ing, rod, ing, e, rod, e},
 			s(ModItems.CINDER_HAMMER), "codex.embercraft.p3.extra"
 		));
 		p.add(new CodexPage(
