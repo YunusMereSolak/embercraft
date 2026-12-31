@@ -27,6 +27,7 @@ import com.embercraft.item.ModItems;
 import com.embercraft.mechanics.CombatSafety;
 import com.embercraft.mechanics.FireMechanics;
 import com.embercraft.sound.ModSounds;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.registry.FuelRegistry;
@@ -51,6 +52,7 @@ import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.SmallFireball;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.Snowball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -439,7 +441,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "phoenix_flight_perch")
 	public void multiplayerPhoenixFlightAndPerchBehavior(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		// Build a stone enclosure around player 1 (roof + 4 walls)
@@ -457,6 +459,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 
 		Player p1 = helper.makeMockPlayer(GameType.SURVIVAL);
 		Player p2 = helper.makeMockPlayer(GameType.SURVIVAL);
+		PhoenixEntity phoenix = null;
 		try {
 			Vec3 p1Pos = Vec3.atBottomCenterOf(helper.absolutePos(p1Rel));
 			p1.setPos(p1Pos.x, p1Pos.y, p1Pos.z);
@@ -469,7 +472,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 			assertTrue(helper, PhoenixEntity.isPlayerEnclosed(level, p1), "Player 1 inside stone box must be detected as enclosed");
 			assertTrue(helper, !PhoenixEntity.isPlayerEnclosed(level, p2), "Player 2 under open sky must NOT be enclosed");
 
-			PhoenixEntity phoenix = ModEntities.PHOENIX.create(level);
+			phoenix = ModEntities.PHOENIX.create(level);
 			assertTrue(helper, phoenix != null, "PhoenixEntity failed to create");
 			Vec3 startPos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 10, 6)));
 			phoenix.moveTo(startPos.x, startPos.y, startPos.z, 0.0F, 0.0F);
@@ -494,12 +497,13 @@ public class EmbercraftGameTests implements FabricGameTest {
 			phoenix.aiStep();
 			assertTrue(helper, !phoenix.isPerched() && !phoenix.isSeekingPerch(), "Phoenix must resume flying when a player exits shelter");
 		} finally {
+			if (phoenix != null) {
+				phoenix.discard();
+			}
 			p1.discard();
 			p2.discard();
 		}
 
-		p1.discard();
-		p2.discard();
 		helper.succeed();
 	}
 
@@ -1539,7 +1543,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "phoenix_safe_perch")
 	public void phoenixSafePerchBlocksArrowsAndUsesElevatedOrDistantFlatGround(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		// Build shelter box around enclosed player
@@ -1597,7 +1601,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "phoenix_exhaustion_rest")
 	public void phoenixCombatExhaustionLandsOnGroundAndAllowsFullMeleeAndArrowDamage(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Player fighter = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -1643,7 +1647,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "phoenix_perch_relocate")
 	public void multiplayerPhoenixSafePerchRelocatesIfEnclosedPlayerApproaches(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		// Shelter around both enclosed players
@@ -1661,6 +1665,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 
 		Player p1 = helper.makeMockPlayer(GameType.SURVIVAL);
 		Player p2 = helper.makeMockPlayer(GameType.SURVIVAL);
+		PhoenixEntity phoenix = null;
 		try {
 			Vec3 sPos = Vec3.atBottomCenterOf(helper.absolutePos(shelterRel));
 			p1.setPos(sPos.x, sPos.y, sPos.z);
@@ -1668,7 +1673,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 			level.addFreshEntity(p1);
 			level.addFreshEntity(p2);
 
-			PhoenixEntity phoenix = ModEntities.PHOENIX.create(level);
+			phoenix = ModEntities.PHOENIX.create(level);
 			assertTrue(helper, phoenix != null, "PhoenixEntity failed to create");
 			phoenix.moveTo(sPos.x, sPos.y + 8.0, sPos.z, 0.0F, 0.0F);
 			level.addFreshEntity(phoenix);
@@ -1679,7 +1684,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 			assertTrue(helper, phoenix.isSafePerched(), "Phoenix should reach its safe perch");
 
 			// Build a stone roof/shelter around enclosed Player 2 next to the perched Phoenix -> must relocate!
-			BlockPos roofCenter = BlockPos.containing(phoenix.getX() + 3.0, phoenix.getY(), phoenix.getZ());
+			BlockPos roofCenter = BlockPos.containing(phoenix.getX() + 4.0, phoenix.getY(), phoenix.getZ());
 			for (int dx = -1; dx <= 1; dx++) {
 				for (int dz = -1; dz <= 1; dz++) {
 					level.setBlock(roofCenter.offset(dx, 3, dz), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
@@ -1694,8 +1699,14 @@ public class EmbercraftGameTests implements FabricGameTest {
 			assertTrue(helper, PhoenixEntity.isPlayerEnclosed(level, p2), "Player 2 must remain enclosed during relocation test");
 			phoenix.aiStep();
 			assertTrue(helper, phoenix.isSeekingPerch(),
-				"Safe-perched Phoenix must relocate when an enclosed player approaches within 12 blocks");
+				"Safe-perched Phoenix must relocate when an enclosed player approaches within 12 blocks"
+					+ " (attackState=" + phoenix.getAttackState()
+					+ ", pos=" + phoenix.position()
+					+ ", target=" + phoenix.getTarget() + ")");
 		} finally {
+			if (phoenix != null) {
+				phoenix.discard();
+			}
 			p1.discard();
 			p2.discard();
 		}
@@ -1804,6 +1815,281 @@ public class EmbercraftGameTests implements FabricGameTest {
 		} finally {
 			fighter.discard();
 		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void multiplayerAutoSmeltAndPhoenixEggRespectDoTileDropsAndAdjacentEggs(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		var rules = level.getGameRules();
+		boolean origDrops = rules.getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS);
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		try {
+			// 1. Auto-smelt handler returns true (defers to vanilla) when doTileDrops is false
+			rules.getRule(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS).set(false, level.getServer());
+			BlockPos oreRel = new BlockPos(2, 2, 2);
+			BlockPos oreAbs = helper.absolutePos(oreRel);
+			helper.setBlock(oreRel, Blocks.IRON_ORE.defaultBlockState());
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.EMBER_PICKAXE));
+			boolean allowVanilla = PlayerBlockBreakEvents.BEFORE.invoker()
+				.beforeBlockBreak(level, player, oreAbs, level.getBlockState(oreAbs), null);
+			assertTrue(helper, allowVanilla, "Auto-smelt must yield to vanilla when doTileDrops=false");
+
+			// 2. PhoenixEggBlock non-origin break must NOT drop an egg when doTileDrops=false
+			BlockPos eggOrigin = helper.absolutePos(new BlockPos(4, 2, 4));
+			PhoenixEggBlock.placeFullEgg(level, eggOrigin);
+			BlockPos corner = eggOrigin.offset(1, 1, 1);
+			ModBlocks.PHOENIX_EGG.playerWillDestroy(level, corner, level.getBlockState(corner), player);
+			level.removeBlock(corner, false);
+			List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(eggOrigin).inflate(4.0),
+				e -> e.getItem().is(ModBlocks.PHOENIX_EGG.asItem()));
+			assertTrue(helper, drops.isEmpty(), "PhoenixEggBlock must drop 0 eggs when doTileDrops=false");
+
+			// 3. Mismatched origin state (part_x=1 instead of 0) must NOT trigger duplicate egg drop
+			rules.getRule(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS).set(true, level.getServer());
+			PhoenixEggBlock.placeFullEgg(level, eggOrigin);
+			level.setBlock(eggOrigin, ModBlocks.PHOENIX_EGG.defaultBlockState().setValue(PhoenixEggBlock.PART_X, 1), Block.UPDATE_ALL);
+			ModBlocks.PHOENIX_EGG.playerWillDestroy(level, corner, level.getBlockState(corner), player);
+			level.removeBlock(corner, false);
+			List<ItemEntity> badOriginDrops = level.getEntitiesOfClass(ItemEntity.class, new AABB(eggOrigin).inflate(4.0),
+				e -> e.getItem().is(ModBlocks.PHOENIX_EGG.asItem()));
+			assertTrue(helper, badOriginDrops.isEmpty(), "Non-origin block at origin position must not trigger egg drop");
+		} finally {
+			rules.getRule(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS).set(origDrops, level.getServer());
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void multiplayerHeatSiphonMeleeOnlyAndCinderBurstNonRecursiveChain(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Player attacker = helper.makeMockPlayer(GameType.SURVIVAL);
+		attacker.setHealth(10.0F);
+		ItemStack sword = new ItemStack(ModItems.INFERNO_BLADE);
+		sword.setDamageValue(20);
+		var enchReg = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+		sword.enchant(enchReg.getHolderOrThrow(ModEnchantments.HEAT_SIPHON), 4);
+		sword.enchant(enchReg.getHolderOrThrow(ModEnchantments.CINDER_BURST), 3);
+		attacker.setItemInHand(InteractionHand.MAIN_HAND, sword);
+
+		Zombie z1 = helper.spawn(EntityType.ZOMBIE, new BlockPos(3, 2, 3));
+		Zombie z2 = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 2, 3));
+		z1.setNoAi(true);
+		z2.setNoAi(true);
+		z1.igniteForSeconds(5.0F);
+		z2.igniteForSeconds(5.0F);
+
+		// Indirect damage (projectile/fire) must NOT trigger Heat Siphon even at level 4 (100% chance)
+		Arrow arrow = new Arrow(level, attacker, new ItemStack(Items.ARROW), null);
+		float hpBefore = attacker.getHealth();
+		int dmgBefore = sword.getDamageValue();
+		ServerLivingEntityEvents.AFTER_DAMAGE.invoker().afterDamage(z1, level.damageSources().arrow(arrow, attacker), 4.0F, 4.0F, false);
+		assertTrue(helper, attacker.getHealth() == hpBefore && sword.getDamageValue() == dmgBefore,
+			"Heat Siphon must NOT proc from indirect projectile damage");
+
+		// Direct melee hit DOES trigger Heat Siphon at level 4 (100% chance)
+		ServerLivingEntityEvents.AFTER_DAMAGE.invoker().afterDamage(z1, level.damageSources().playerAttack(attacker), 4.0F, 4.0F, false);
+		assertTrue(helper, attacker.getHealth() > hpBefore && sword.getDamageValue() < dmgBefore,
+			"Heat Siphon must heal and mend durability on direct melee hit");
+
+		// Cinder Burst on simultaneous burning deaths must NOT stack-overflow recursively
+		z2.setHealth(1.0F);
+		ServerLivingEntityEvents.AFTER_DEATH.invoker().afterDeath(z1, level.damageSources().playerAttack(attacker));
+		assertTrue(helper, z2.isDeadOrDying() || z2.isOnFire(),
+			"Cinder Burst must ignite/damage nearby foe safely without recursion crash");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void multiplayerBossMinionAllianceSovereignReloadAndQuenchedKillSafety(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		EmberSovereignEntity sov = ModEntities.EMBER_SOVEREIGN.create(level);
+		CinderSentinelEntity sent = ModEntities.CINDER_SENTINEL.create(level);
+		assertTrue(helper, sov != null && sent != null, "Boss/minion creation failed");
+		Vec3 base = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 2, 3)));
+		sov.moveTo(base.x, base.y, base.z, 0.0F, 0.0F);
+		sent.moveTo(base.x + 2.0, base.y, base.z, 0.0F, 0.0F);
+		level.addFreshEntity(sov);
+		level.addFreshEntity(sent);
+
+		// 1. Mutual alliance eliminates boss/minion infighting
+		assertTrue(helper, sov.isAlliedTo(sent) && sent.isAlliedTo(sov),
+			"Ember Sovereign and Cinder Sentinel must be allied to each other");
+		assertTrue(helper, !CombatSafety.canHarmTarget(sov, sent) && !CombatSafety.canHarmTarget(sent, sov),
+			"CombatSafety must prevent allied boss/minion friendly fire");
+
+		// 2. Sovereign NBT reload resets MOVEMENT_SPEED cleanly when non-enraged
+		CompoundTag enragedTag = new CompoundTag();
+		enragedTag.putBoolean("Enraged", true);
+		sov.readAdditionalSaveData(enragedTag);
+		var spdAttr = sov.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+		assertTrue(helper, spdAttr != null && Math.abs(spdAttr.getBaseValue() - 0.32) < 1.0E-4,
+			"Enraged reload must set speed=0.32");
+		CompoundTag calmTag = new CompoundTag();
+		calmTag.putBoolean("Enraged", false);
+		sov.readAdditionalSaveData(calmTag);
+		assertTrue(helper, spdAttr != null && Math.abs(spdAttr.getBaseValue() - 0.27) < 1.0E-4,
+			"Non-enraged reload must restore speed=0.27");
+
+		// 3. Quenched Cinder Sentinel clamps NBT ticks and handles /kill (Float.MAX_VALUE) without Infinity
+		CompoundTag hugeTicks = new CompoundTag();
+		hugeTicks.putInt("QuenchedTicks", 999999);
+		sent.readAdditionalSaveData(hugeTicks);
+		assertTrue(helper, sent.isQuenched(), "QuenchedTicks reload must set quenched=true");
+		sent.hurt(level.damageSources().genericKill(), Float.MAX_VALUE);
+		assertTrue(helper, !sent.isAlive(), "Quenched sentinel must die cleanly to genericKill without Float overflow");
+
+		// 4. EmberBrazier summonEmberSovereign finds clear spot when directly blocked by low ceiling
+		BlockPos brazierRel = new BlockPos(5, 2, 5);
+		BlockPos brazierAbs = helper.absolutePos(brazierRel);
+		helper.setBlock(brazierRel, ModBlocks.EMBER_BRAZIER.defaultBlockState().setValue(EmberBrazierBlock.LIT, true));
+		helper.setBlock(brazierRel.above(), Blocks.STONE.defaultBlockState());
+		helper.setBlock(brazierRel.above(2), Blocks.STONE.defaultBlockState());
+		EmberSovereignEntity spawned = EmberBrazierBlock.summonEmberSovereign(level, brazierAbs, null);
+		assertTrue(helper, spawned != null && level.noCollision(spawned),
+			"summonEmberSovereign must relocate out of blocked ceiling above brazier");
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void multiplayerEmberArrowSafePhoenixBounceWaterPoolExtinguishAndCreativeStepOn(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// 1. Water extinguishes EmberPoolEntity
+		BlockPos waterRel = new BlockPos(2, 2, 2);
+		BlockPos waterAbs = helper.absolutePos(waterRel);
+		helper.setBlock(waterRel, Blocks.WATER.defaultBlockState());
+		EmberPoolEntity pool = ModEntities.EMBER_POOL.create(level);
+		assertTrue(helper, pool != null, "EmberPool failed to create");
+		pool.moveTo(waterAbs.getX() + 0.5, waterAbs.getY() + 0.2, waterAbs.getZ() + 0.5, 0.0F, 0.0F);
+		level.addFreshEntity(pool);
+		pool.tick();
+		assertTrue(helper, !pool.isAlive(), "EmberPoolEntity submerged in water must extinguish and discard immediately");
+
+		// 2. EmberPool NBT clamps excessive RemainingTicks
+		EmberPoolEntity pool2 = ModEntities.EMBER_POOL.create(level);
+		assertTrue(helper, pool2 != null, "EmberPool2 failed to create");
+		CompoundTag poolTag = new CompoundTag();
+		poolTag.putInt("RemainingTicks", 999999);
+		pool2.load(poolTag);
+		assertTrue(helper, pool2.getRemainingTicks() <= FireMechanics.EMBER_FLASK_DURATION_TICKS * 4,
+			"EmberPool RemainingTicks must be clamped on NBT load");
+
+		// 3. Creative/Spectator players do not ignite on BlazingBlock or lit EmberBrazier
+		BlockPos blazeRel = new BlockPos(4, 2, 2);
+		BlockPos blazeAbs = helper.absolutePos(blazeRel);
+		helper.setBlock(blazeRel, ModBlocks.BLAZING_BLOCK.defaultBlockState());
+		Player creative = helper.makeMockPlayer(GameType.CREATIVE);
+		creative.getAbilities().instabuild = true;
+		creative.clearFire();
+		ModBlocks.BLAZING_BLOCK.stepOn(level, blazeAbs, level.getBlockState(blazeAbs), creative);
+		assertTrue(helper, !creative.isOnFire(), "Creative player must NOT ignite on BlazingBlock");
+
+		BlockPos brazierRel = new BlockPos(5, 2, 2);
+		BlockPos brazierAbs = helper.absolutePos(brazierRel);
+		helper.setBlock(brazierRel, ModBlocks.EMBER_BRAZIER.defaultBlockState().setValue(EmberBrazierBlock.LIT, true));
+		ModBlocks.EMBER_BRAZIER.stepOn(level, brazierAbs, level.getBlockState(brazierAbs), creative);
+		assertTrue(helper, !creative.isOnFire(), "Creative player must NOT ignite on lit EmberBrazier");
+
+		// 4. Spectator cannot activate InfernoBlade / EmberStaff / FlameCharm / EternalFlameCharm / EmberGauntlet
+		Player spectator = helper.makeMockPlayer(GameType.SPECTATOR);
+		for (net.minecraft.world.item.Item item : new net.minecraft.world.item.Item[]{
+			ModItems.INFERNO_BLADE, ModItems.CINDER_HAMMER, ModItems.EMBER_STAFF,
+			ModItems.EMBER_GAUNTLET, ModItems.FLAME_CHARM, ModItems.ETERNAL_FLAME_CHARM
+		}) {
+			ItemStack st = new ItemStack(item);
+			spectator.setItemInHand(InteractionHand.MAIN_HAND, st);
+			assertTrue(helper, item.use(level, spectator, InteractionHand.MAIN_HAND).getResult() == InteractionResult.PASS,
+				"Spectator must get PASS when using " + item);
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "phoenix_rebirth_isolation")
+	public void multiplayerPhoenixRebirthMidRestCleanupAndCreativeAdminPerchIsolation(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Player survival = helper.makeMockPlayer(GameType.SURVIVAL);
+		Player admin = helper.makeMockPlayer(GameType.CREATIVE);
+		admin.getAbilities().instabuild = true;
+		PhoenixEntity phoenix = null;
+		PhoenixEntity reloaded = null;
+		PhoenixEntity emerger = null;
+		try {
+			Vec3 sPos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 2, 2)));
+			survival.setPos(sPos.x, sPos.y, sPos.z);
+			// Shelter survival player
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					helper.setBlock(new BlockPos(2 + dx, 5, 2 + dz), Blocks.STONE.defaultBlockState());
+					if (Math.abs(dx) == 1 || Math.abs(dz) == 1) {
+						helper.setBlock(new BlockPos(2 + dx, 2, 2 + dz), Blocks.STONE.defaultBlockState());
+						helper.setBlock(new BlockPos(2 + dx, 3, 2 + dz), Blocks.STONE.defaultBlockState());
+						helper.setBlock(new BlockPos(2 + dx, 4, 2 + dz), Blocks.STONE.defaultBlockState());
+					}
+				}
+			}
+			admin.setPos(sPos.x + 2.0, sPos.y, sPos.z);
+			level.addFreshEntity(survival);
+			level.addFreshEntity(admin);
+
+			phoenix = ModEntities.PHOENIX.create(level);
+			assertTrue(helper, phoenix != null, "PhoenixEntity failed to create");
+			phoenix.moveTo(sPos.x, sPos.y + 8.0, sPos.z, 0.0F, 0.0F);
+			level.addFreshEntity(phoenix);
+
+			// Enter exhausted rest then startRebirth mid-rest -> completes cleanly as REBORN with restored attributes
+			phoenix.triggerExhaustedRest();
+			phoenix.startRebirth();
+			assertTrue(helper, phoenix.isRebirthing(), "Phoenix must enter PHASE_REBIRTHING mid-rest");
+			CompoundTag tag = new CompoundTag();
+			phoenix.completeRebirth();
+			phoenix.addAdditionalSaveData(tag);
+			reloaded = ModEntities.PHOENIX.create(level);
+			assertTrue(helper, reloaded != null, "Reloaded reborn Phoenix failed to create");
+			reloaded.readAdditionalSaveData(tag);
+			assertTrue(helper, phoenix.isAlliedTo(reloaded), "Simultaneous Phoenixes must be allied to avoid friendly AoE");
+			var dmgAttr = reloaded.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+			var spdAttr = reloaded.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FLYING_SPEED);
+			assertTrue(helper, dmgAttr != null && Math.abs(dmgAttr.getBaseValue() - 16.0) < 1.0E-4
+					&& spdAttr != null && Math.abs(spdAttr.getBaseValue() - 0.68) < 1.0E-4,
+				"Reloaded Reborn Phoenix must restore ATTACK_DAMAGE=16 and FLYING_SPEED=0.68");
+
+			// Reloading PHASE_EMERGING with zero emergeBase initializes cleanly to current position
+			CompoundTag emergeZero = new CompoundTag();
+			emergeZero.putInt("PhaseState", PhoenixEntity.PHASE_EMERGING);
+			emergeZero.putInt("EmergeTicks", 5);
+			emerger = ModEntities.PHOENIX.create(level);
+			assertTrue(helper, emerger != null, "Emerger Phoenix failed to create");
+			emerger.moveTo(sPos.x + 1.0, sPos.y + 4.0, sPos.z + 1.0, 0.0F, 0.0F);
+			level.addFreshEntity(emerger);
+			emerger.readAdditionalSaveData(emergeZero);
+			emerger.aiStep();
+			assertTrue(helper, Math.abs(emerger.getX() - (sPos.x + 1.0)) < 1.0,
+				"Zeroed emergeBase must fall back to entity's current coordinates, not world origin (0,0,0)");
+		} finally {
+			if (emerger != null) {
+				emerger.discard();
+			}
+			if (reloaded != null) {
+				reloaded.discard();
+			}
+			if (phoenix != null) {
+				phoenix.discard();
+			}
+			survival.discard();
+			admin.discard();
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void multiplayerCharmIgnoresBypassInvulnKill(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.ETERNAL_FLAME_CHARM));
+		// Even a fire-tagged bypasses_invulnerability hit must never be intercepted by Flame Charm
+		boolean allow = ServerLivingEntityEvents.ALLOW_DAMAGE.invoker()
+			.allowDamage(player, level.damageSources().genericKill(), Float.MAX_VALUE);
+		assertTrue(helper, allow, "Charm rescue must never block BYPASSES_INVULNERABILITY damage");
 		helper.succeed();
 	}
 

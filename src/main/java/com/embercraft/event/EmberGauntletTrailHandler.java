@@ -45,7 +45,7 @@ public final class EmberGauntletTrailHandler {
 	}
 
 	public static void startDash(Player player) {
-		ACTIVE_DASHES.put(player.getUUID(), new DashState(player.level().dimension(), FireMechanics.GAUNTLET_TRAIL_TICKS));
+		ACTIVE_DASHES.put(player.getUUID(), new DashState(player.level().dimension(), player.position(), FireMechanics.GAUNTLET_TRAIL_TICKS));
 	}
 
 	private static void onServerTick(MinecraftServer server) {
@@ -61,9 +61,14 @@ public final class EmberGauntletTrailHandler {
 					it.remove();
 					continue;
 				}
-				state.ticksLeft--;
 				ServerLevel level = player.serverLevel();
 				Vec3 pos = player.position();
+				if (pos.distanceToSqr(state.lastPos) > 100.0) {
+					it.remove();
+					continue;
+				}
+				state.lastPos = pos;
+				state.ticksLeft--;
 				level.sendParticles(ParticleTypes.FLAME, pos.x, pos.y + 0.3, pos.z, 4, 0.2, 0.15, 0.2, 0.03);
 				if (state.ticksLeft % 2 == 0) {
 					if (TRAIL_NODES.size() >= MAX_TRAIL_NODES) {
@@ -133,11 +138,13 @@ public final class EmberGauntletTrailHandler {
 
 	private static final class DashState {
 		final ResourceKey<Level> dimension;
+		Vec3 lastPos;
 		int ticksLeft;
 		final Set<UUID> hitIds = new HashSet<>();
 
-		DashState(ResourceKey<Level> dimension, int ticksLeft) {
+		DashState(ResourceKey<Level> dimension, Vec3 startPos, int ticksLeft) {
 			this.dimension = dimension;
+			this.lastPos = startPos;
 			this.ticksLeft = ticksLeft;
 		}
 	}

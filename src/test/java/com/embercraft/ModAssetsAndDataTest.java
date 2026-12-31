@@ -219,10 +219,13 @@ class ModAssetsAndDataTest {
 			"textures/models/armor/ember_layer_1.png",
 			"textures/models/armor/ember_layer_2.png",
 			"textures/entity/cinder_sentinel.png",
+			"textures/entity/cinder_sentinel_glow.png",
 			"textures/entity/ember_sovereign.png",
+			"textures/entity/ember_sovereign_glow.png",
 			"textures/entity/phoenix.png",
 			"textures/entity/phoenix_ash.png",
 			"textures/entity/phoenix_reborn.png",
+			"textures/entity/phoenix_reborn_glow.png",
 			"textures/entity/phoenix_glow.png",
 			"textures/entity/ember_arrow.png",
 			"textures/mob_effect/fireborn.png",
@@ -417,6 +420,13 @@ class ModAssetsAndDataTest {
 		).getAsJsonObject();
 		assertEquals("embercraft:ember_pickaxe", moltenVein.get("supported_items").getAsString(),
 			"Molten Vein must only support embercraft:ember_pickaxe");
+	}
+
+	@Test
+	void phoenixEggNotGatedBehindNeedsIronToolTag() throws IOException {
+		String needsIron = Files.readString(RESOURCES.resolve("data/minecraft/tags/block/needs_iron_tool.json"));
+		assertFalse(needsIron.contains("embercraft:phoenix_egg"),
+			"phoenix_egg has no requiresCorrectToolForDrops and must not be in needs_iron_tool.json (origin/non-origin drop consistency)");
 	}
 
 	private static int[] readPngDimensions(Path pngPath) throws IOException {

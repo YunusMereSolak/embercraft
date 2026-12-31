@@ -21,6 +21,8 @@ import java.util.List;
  * - Heat Siphon: hitting burning foes has a chance to mend durability and restore small HP.
  */
 public final class EmberEnchantmentHandler {
+	private static final ThreadLocal<Boolean> BURSTING = ThreadLocal.withInitial(() -> false);
+
 	private EmberEnchantmentHandler() {
 	}
 
@@ -30,7 +32,7 @@ public final class EmberEnchantmentHandler {
 	}
 
 	private static void onAfterDeath(LivingEntity victim, DamageSource source) {
-		if (!(victim.level() instanceof ServerLevel serverLevel) || !victim.isOnFire()) {
+		if (BURSTING.get() || !(victim.level() instanceof ServerLevel serverLevel) || !victim.isOnFire()) {
 			return;
 		}
 		if (!(source.getEntity() instanceof LivingEntity attacker)) {
@@ -49,11 +51,16 @@ public final class EmberEnchantmentHandler {
 			LivingEntity.class, area,
 			e -> e != victim && CombatSafety.canHarmTarget(attacker, e)
 		);
-		for (LivingEntity target : nearby) {
-			if (target.position().distanceToSqr(victim.position()) <= radius * radius) {
-				target.igniteForSeconds(3.0F + level);
-				target.hurt(serverLevel.damageSources().onFire(), damage);
+		BURSTING.set(true);
+		try {
+			for (LivingEntity target : nearby) {
+				if (target.position().distanceToSqr(victim.position()) <= radius * radius) {
+					target.igniteForSeconds(3.0F + level);
+					target.hurt(serverLevel.damageSources().onFire(), damage);
+				}
 			}
+		} finally {
+			BURSTING.set(false);
 		}
 
 		serverLevel.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.0F, 1.1F);
@@ -66,7 +73,8 @@ public final class EmberEnchantmentHandler {
 			return;
 		}
 		if (!victim.isOnFire() || !CombatSafety.isValidMobTarget(victim)
-			|| !(source.getEntity() instanceof LivingEntity attacker) || attacker == victim) {
+			|| !(source.getEntity() instanceof LivingEntity attacker)
+			|| source.getDirectEntity() != attacker || attacker == victim) {
 			return;
 		}
 		ItemStack weapon = attacker.getMainHandItem();

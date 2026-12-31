@@ -23,6 +23,7 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LevelEvent;
@@ -50,6 +51,9 @@ public final class EmberAutoSmeltHandler {
 			return true;
 		}
 		if (state.getDestroySpeed(serverLevel, pos) < 0.0F) {
+			return true;
+		}
+		if (!serverLevel.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) {
 			return true;
 		}
 
@@ -119,7 +123,9 @@ public final class EmberAutoSmeltHandler {
 		serverLevel.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
 		player.awardStat(Stats.BLOCK_MINED.get(state.getBlock()));
 		player.causeFoodExhaustion(0.005F);
-		tool.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+		if (state.getDestroySpeed(serverLevel, pos) != 0.0F) {
+			tool.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+		}
 
 		for (ItemStack drop : finalDrops) {
 			Block.popResource(serverLevel, pos, drop);

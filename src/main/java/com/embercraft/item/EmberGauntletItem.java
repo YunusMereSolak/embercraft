@@ -56,6 +56,9 @@ public class EmberGauntletItem extends Item {
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
+		if (player.isSpectator()) {
+			return InteractionResultHolder.pass(stack);
+		}
 		int currentCharge = getCharge(stack);
 
 		// Sneak + Right-click recharges using Ember Crystal from inventory

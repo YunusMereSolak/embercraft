@@ -22,6 +22,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
@@ -255,6 +256,17 @@ public class PhoenixEntity extends Monster {
 	}
 
 	@Override
+	public void remove(RemovalReason reason) {
+		super.remove(reason);
+		this.bossEvent.removeAllPlayers();
+	}
+
+	@Override
+	public boolean isAlliedTo(Entity other) {
+		return other instanceof PhoenixEntity || super.isAlliedTo(other);
+	}
+
+	@Override
 	public boolean isInvulnerableTo(DamageSource source) {
 		if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_LIGHTNING)) {
 			return true;
@@ -395,6 +407,11 @@ public class PhoenixEntity extends Monster {
 		this.deathTime = 0;
 		this.perchTarget = null;
 		this.perchSeekTicks = 0;
+		this.restTarget = null;
+		this.restSeekTicks = 0;
+		this.restTicksRemaining = 0;
+		this.damageTakenDuringRest = 0.0F;
+		this.activeAttackTicks = 0;
 		this.setHealth(1.0F);
 		this.entityData.set(PHASE_STATE, PHASE_REBIRTHING);
 		this.entityData.set(REBIRTH_TICKS, 0);
@@ -436,7 +453,11 @@ public class PhoenixEntity extends Monster {
 		this.attackCooldown = 35;
 
 		if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
-			List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(64.0));
+			List<ServerPlayer> nearby = serverLevel.getEntitiesOfClass(
+				ServerPlayer.class,
+				this.getBoundingBox().inflate(64.0),
+				p -> !p.isSpectator()
+			);
 			for (ServerPlayer player : nearby) {
 				ModCriteria.trigger(player, ModCriteria.EVENT_PHOENIX_REBIRTH);
 			}
@@ -766,7 +787,11 @@ public class PhoenixEntity extends Monster {
 			this.restTarget = null;
 			this.restSeekTicks = 0;
 			this.restTicksRemaining = 0;
-			Player nearestAny = serverLevel.getNearestPlayer(this, 64.0);
+			Player nearestAny = serverLevel.getEntitiesOfClass(
+				Player.class,
+				this.getBoundingBox().inflate(64.0),
+				p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+			).stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
 			tickPerchBehavior(serverLevel, nearestAny);
 			preventBlockEmbedding(serverLevel);
 			return;
@@ -1144,7 +1169,7 @@ public class PhoenixEntity extends Monster {
 			List<LivingEntity> nearby = level.getEntitiesOfClass(
 				LivingEntity.class,
 				this.getBoundingBox().inflate(9.0),
-				e -> e != this && CombatSafety.isValidMobTarget(e)
+				e -> e != this && !this.isAlliedTo(e) && CombatSafety.isValidMobTarget(e)
 			);
 			for (LivingEntity e : nearby) {
 				Vec3 push = FireMechanics.computeRadialKnockback(origin, e.position(), 1.35);
@@ -1213,7 +1238,7 @@ public class PhoenixEntity extends Monster {
 			List<LivingEntity> victims = level.getEntitiesOfClass(
 				LivingEntity.class,
 				box,
-				e -> e != this && CombatSafety.isValidMobTarget(e)
+				e -> e != this && !this.isAlliedTo(e) && CombatSafety.isValidMobTarget(e)
 			);
 			for (LivingEntity e : victims) {
 				if (e.position().distanceToSqr(this.position()) <= radius * radius) {
@@ -1255,7 +1280,7 @@ public class PhoenixEntity extends Monster {
 			List<LivingEntity> victims = level.getEntitiesOfClass(
 				LivingEntity.class,
 				this.getBoundingBox().inflate(radius, 4.0, radius),
-				e -> e != this && CombatSafety.isValidMobTarget(e)
+				e -> e != this && !this.isAlliedTo(e) && CombatSafety.isValidMobTarget(e)
 			);
 			for (LivingEntity e : victims) {
 				e.igniteForSeconds(4.0F);
@@ -1298,9 +1323,22 @@ public class PhoenixEntity extends Monster {
 			if (!this.hasCustomName()) {
 				this.bossEvent.setName(Component.translatable("entity.embercraft.phoenix.reborn"));
 			}
+			var dmgAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
+			if (dmgAttr != null) {
+				dmgAttr.setBaseValue(16.0);
+			}
+			var spdAttr = this.getAttribute(Attributes.FLYING_SPEED);
+			if (spdAttr != null) {
+				spdAttr.setBaseValue(0.68);
+			}
 			this.noPhysics = false;
 			this.setInvulnerable(false);
 		} else if (phase == PHASE_EMERGING) {
+			if (this.emergeBaseX == 0.0 && this.emergeBaseY == 0.0 && this.emergeBaseZ == 0.0) {
+				this.emergeBaseX = this.getX();
+				this.emergeBaseY = this.getY();
+				this.emergeBaseZ = this.getZ();
+			}
 			this.bossEvent.setColor(BossEvent.BossBarColor.RED);
 			this.noPhysics = true;
 			this.setInvulnerable(true);

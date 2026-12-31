@@ -87,10 +87,35 @@ public class EmberSovereignModel extends EntityModel<EmberSovereignEntity> {
 		return LayerDefinition.create(mesh, 128, 128);
 	}
 
+	public ModelPart root() {
+		return this.root;
+	}
+
+	private void resetPose() {
+		this.torso.y = 6.0F;
+		this.torso.xRot = 0.0F;
+		this.torso.yRot = 0.0F;
+		this.head.xRot = 0.0F;
+		this.head.yRot = 0.0F;
+		this.crown.y = 0.0F;
+		this.crown.yRot = 0.0F;
+		this.rightArm.xRot = 0.0F;
+		this.rightArm.yRot = 0.0F;
+		this.rightArm.zRot = 0.12F;
+		this.leftArm.xRot = 0.0F;
+		this.leftArm.yRot = 0.0F;
+		this.leftArm.zRot = -0.12F;
+		this.rightForearm.xRot = -0.35F;
+		this.leftForearm.xRot = -0.35F;
+		this.rightLeg.xRot = 0.0F;
+		this.leftLeg.xRot = 0.0F;
+	}
+
 	@Override
 	public void setupAnim(EmberSovereignEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
-		this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
+		resetPose();
+		this.head.yRot = Mth.clamp(netHeadYaw, -70.0F, 70.0F) * ((float) Math.PI / 180.0F);
+		this.head.xRot = Mth.clamp(headPitch, -55.0F, 55.0F) * ((float) Math.PI / 180.0F);
 
 		boolean enraged = entity.isEnraged();
 		this.crown.y = enraged ? -1.4F + Mth.sin(ageInTicks * 0.25F) * 0.85F : Mth.sin(ageInTicks * 0.08F) * 0.25F;
@@ -116,19 +141,26 @@ public class EmberSovereignModel extends EntityModel<EmberSovereignEntity> {
 		}
 		switch (state) {
 			case EmberSovereignEntity.ANIM_RING_SLAM -> {
-				// 0..8 ticks wind-up (ticks 24..16), then heavy slam down!
-				float t = 1.0F - (anim / 24.0F);
+				// Smooth wind-up (0..0.35) -> heavy slam down (0.35..0.60) -> smooth recovery (0.60..1.0)
+				float t = Mth.clamp(1.0F - (anim / 24.0F), 0.0F, 1.0F);
 				if (t < 0.35F) {
 					float raise = t / 0.35F;
 					this.rightArm.xRot = -2.65F * raise;
 					this.leftArm.xRot = -2.65F * raise;
 					this.torso.xRot = -0.25F * raise;
-				} else {
-					float slam = Mth.sin(((t - 0.35F) / 0.65F) * Mth.PI);
-					this.rightArm.xRot = -2.65F + slam * 2.25F;
-					this.leftArm.xRot = -2.65F + slam * 2.25F;
-					this.torso.xRot = 0.42F * slam;
+				} else if (t < 0.60F) {
+					float slam = (t - 0.35F) / 0.25F;
+					this.rightArm.xRot = Mth.lerp(slam, -2.65F, 0.35F);
+					this.leftArm.xRot = Mth.lerp(slam, -2.65F, 0.35F);
+					this.torso.xRot = Mth.lerp(slam, -0.25F, 0.42F);
 					this.torso.y = 6.0F + 2.5F * slam;
+				} else {
+					float recover = (t - 0.60F) / 0.40F;
+					float restTorsoX = enraged ? 0.09F : 0.03F;
+					this.rightArm.xRot = Mth.lerp(recover, 0.35F, 0.0F);
+					this.leftArm.xRot = Mth.lerp(recover, 0.35F, 0.0F);
+					this.torso.xRot = Mth.lerp(recover, 0.42F, restTorsoX);
+					this.torso.y = Mth.lerp(recover, 8.5F, 6.0F);
 				}
 			}
 			case EmberSovereignEntity.ANIM_FLAME_WAVE -> {

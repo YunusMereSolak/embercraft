@@ -3,6 +3,8 @@ package com.embercraft.gametest;
 import com.embercraft.block.ModBlocks;
 import com.embercraft.client.ClientAnimationState;
 import com.embercraft.client.ModModelLayers;
+import com.embercraft.client.model.CinderSentinelModel;
+import com.embercraft.client.model.EmberSovereignModel;
 import com.embercraft.client.model.PhoenixModel;
 import com.embercraft.client.renderer.PhoenixRenderer;
 import com.embercraft.client.screen.EmberCodexScreen;
@@ -25,9 +27,11 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,6 +39,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
@@ -88,6 +94,11 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 		RESTING_SHOT,
 		PERCHED_SHOT_SIDE,
 		REBIRTH_AND_ENTITIES,
+		SHOWCASE_PHOENIX_REBORN,
+		SHOWCASE_SOVEREIGN,
+		SHOWCASE_SENTINEL,
+		SHOWCASE_SENTINEL_QUENCHED,
+		SHOWCASE_ARMOR_STAND,
 		DONE
 	}
 
@@ -99,6 +110,9 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 	private static int arenaCenterX;
 	private static int arenaPoolCenterZ;
 	private static int phoenixEntityId = -1;
+	private static int sovereignEntityId = -1;
+	private static int sentinelEntityId = -1;
+	private static int armorStandEntityId = -1;
 	private static boolean finished;
 
 	@Override
@@ -133,8 +147,15 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 			waitTicks--;
 			if (phoenixEntityId >= 0 && (stage == Stage.EMERGE_SHOT_HEAD || stage == Stage.EMERGE_SHOT_POISED
 				|| stage == Stage.PERCHED_SHOT_FRONT || stage == Stage.RESTING_SHOT
-				|| stage == Stage.PERCHED_SHOT_SIDE || stage == Stage.REBIRTH_AND_ENTITIES)) {
+				|| stage == Stage.PERCHED_SHOT_SIDE || stage == Stage.REBIRTH_AND_ENTITIES
+				|| stage == Stage.SHOWCASE_PHOENIX_REBORN)) {
 				lookAtEntity(mc, phoenixEntityId, stage == Stage.RESTING_SHOT ? 0.75 : 0.9);
+			} else if (stage == Stage.SHOWCASE_SOVEREIGN && sovereignEntityId >= 0) {
+				lookAtEntity(mc, sovereignEntityId, 1.45);
+			} else if ((stage == Stage.SHOWCASE_SENTINEL || stage == Stage.SHOWCASE_SENTINEL_QUENCHED) && sentinelEntityId >= 0) {
+				lookAtEntity(mc, sentinelEntityId, 1.15);
+			} else if (stage == Stage.SHOWCASE_ARMOR_STAND && armorStandEntityId >= 0) {
+				lookAtEntity(mc, armorStandEntityId, 1.0);
 			}
 			return;
 		}
@@ -198,6 +219,8 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 			case VERIFY_RENDERERS_AND_MODELS -> {
 				verifyRenderersAndModels(mc);
 				verifyPhoenixPoseGeometry(mc);
+				verifyBossAndSentinelModels(mc);
+				verifyItemPropertyPredicates(mc);
 				stage = Stage.CODEX_OPEN;
 			}
 			case CODEX_OPEN -> {
@@ -214,6 +237,18 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 					capture(mc, "codex_page2");
 				}
 				if (codexPage >= 10) {
+					// Exercise screen resize across resolutions & Index button return
+					mc.screen.resize(mc, 854, 480);
+					mc.screen.resize(mc, 1280, 720);
+					boolean returnedToToc = false;
+					for (GuiEventListener child : mc.screen.children()) {
+						if (child instanceof Button btn && "Index".equals(btn.getMessage().getString())) {
+							btn.onPress();
+							returnedToToc = true;
+							break;
+						}
+					}
+					require(returnedToToc, "Index button not found on EmberCodexScreen page 10");
 					mc.setScreen(null);
 					waitTicks = 2;
 					stage = Stage.HUD_GAUNTLET;
@@ -270,6 +305,11 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 				stage = Stage.HUD_PICKAXE_SNEAK;
 			}
 			case HUD_PICKAXE_SNEAK -> {
+				// Exercise final-tick HUD overlay clamping (no negative-alpha 0xFF flash or crash)
+				ClientAnimationState.triggerCharmRescue(true);
+				ClientAnimationState.charmRescueTicks = 1;
+				ClientAnimationState.triggerPhoenixRebirth(0, 64, 0, 1);
+				ClientAnimationState.phoenixFlashTicks = 1;
 				MinecraftServer server = mc.getSingleplayerServer();
 				if (server != null) {
 					server.execute(() -> {
@@ -284,6 +324,9 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 				stage = Stage.ARENA_BUILD;
 			}
 			case ARENA_BUILD -> {
+				require(ClientAnimationState.charmRescueTicks == 0 && ClientAnimationState.phoenixFlashTicks == 0,
+					"Final-tick HUD timers must decay cleanly to 0");
+				ClientAnimationState.reset();
 				MinecraftServer server = mc.getSingleplayerServer();
 				require(server != null, "Singleplayer server missing during ARENA_BUILD");
 				server.execute(() -> {
@@ -437,13 +480,19 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 					arrow.setPos(phoenix.getX() + 2.0, phoenix.getY() + 1.5, phoenix.getZ());
 					if (sov != null) {
 						sov.setNoAi(true);
-						sov.moveTo(phoenix.getX() - 4.0, arenaGroundY, phoenix.getZ(), 0.0F, 0.0F);
+						sov.moveTo(phoenix.getX() - 4.0, arenaGroundY, phoenix.getZ(), 180.0F, 0.0F);
+						sov.yBodyRot = 180.0F;
+						sov.yHeadRot = 180.0F;
 						level.addFreshEntity(sov);
+						sovereignEntityId = sov.getId();
 					}
 					if (sent != null) {
 						sent.setNoAi(true);
-						sent.moveTo(phoenix.getX() - 2.0, arenaGroundY, phoenix.getZ() + 2.0, 0.0F, 0.0F);
+						sent.moveTo(phoenix.getX() - 2.0, arenaGroundY, phoenix.getZ() + 2.0, 180.0F, 0.0F);
+						sent.yBodyRot = 180.0F;
+						sent.yHeadRot = 180.0F;
 						level.addFreshEntity(sent);
+						sentinelEntityId = sent.getId();
 					}
 					if (pool != null) {
 						pool.moveTo(phoenix.getX() + 1.5, arenaGroundY + 0.05, phoenix.getZ() + 1.5, 0.0F, 0.0F);
@@ -458,6 +507,92 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 				require(mc.level != null && mc.level.getEntity(phoenixEntityId) instanceof PhoenixEntity,
 					"Client must receive synced PhoenixEntity");
 				capture(mc, "phoenix_rebirth_and_entities");
+				MinecraftServer server = mc.getSingleplayerServer();
+				require(server != null, "Singleplayer server missing during reborn showcase");
+				server.execute(() -> {
+					ServerLevel level = server.overworld();
+					ServerPlayer sp = getSingleServerPlayer(server);
+					PhoenixEntity phoenix = (PhoenixEntity) level.getEntity(phoenixEntityId);
+					require(phoenix != null && sp != null, "Missing phoenix/player for reborn showcase");
+					phoenix.completeRebirth();
+					phoenix.setNoAi(true);
+					phoenix.setPos(arenaCenterX + 2.5, arenaGroundY + 1.2, arenaPoolCenterZ - 1.5);
+					phoenix.setYRot(155.0F);
+					phoenix.yBodyRot = 155.0F;
+					phoenix.yHeadRot = 155.0F;
+					setEntityDataInt(phoenix, "ATTACK_STATE", PhoenixEntity.ATTACK_SOARING);
+					sp.teleportTo(level, phoenix.getX() + 2.3, arenaGroundY + 1.8, phoenix.getZ() - 4.4, 25.0F, 5.0F);
+				});
+				waitTicks = 5;
+				stage = Stage.SHOWCASE_PHOENIX_REBORN;
+			}
+			case SHOWCASE_PHOENIX_REBORN -> {
+				capture(mc, "mob_phoenix_reborn");
+				MinecraftServer server = mc.getSingleplayerServer();
+				require(server != null, "Singleplayer server missing during sovereign showcase");
+				server.execute(() -> {
+					ServerLevel level = server.overworld();
+					ServerPlayer sp = getSingleServerPlayer(server);
+					var sov = level.getEntity(sovereignEntityId);
+					require(sov != null && sp != null, "Missing sovereign/player for showcase");
+					sp.teleportTo(level, sov.getX() + 1.6, arenaGroundY + 1.7, sov.getZ() - 4.0, 22.0F, 4.0F);
+				});
+				waitTicks = 5;
+				stage = Stage.SHOWCASE_SOVEREIGN;
+			}
+			case SHOWCASE_SOVEREIGN -> {
+				capture(mc, "mob_ember_sovereign");
+				MinecraftServer server = mc.getSingleplayerServer();
+				require(server != null, "Singleplayer server missing during sentinel showcase");
+				server.execute(() -> {
+					ServerLevel level = server.overworld();
+					ServerPlayer sp = getSingleServerPlayer(server);
+					var sent = level.getEntity(sentinelEntityId);
+					require(sent != null && sp != null, "Missing sentinel/player for showcase");
+					sp.teleportTo(level, sent.getX() + 1.4, arenaGroundY + 1.4, sent.getZ() - 3.6, 22.0F, 5.0F);
+				});
+				waitTicks = 5;
+				stage = Stage.SHOWCASE_SENTINEL;
+			}
+			case SHOWCASE_SENTINEL -> {
+				capture(mc, "mob_cinder_sentinel");
+				MinecraftServer server = mc.getSingleplayerServer();
+				require(server != null, "Singleplayer server missing during quenched sentinel showcase");
+				server.execute(() -> {
+					ServerLevel level = server.overworld();
+					CinderSentinelEntity sent = (CinderSentinelEntity) level.getEntity(sentinelEntityId);
+					require(sent != null, "Missing sentinel for quenched showcase");
+					sent.setQuenched(true);
+				});
+				waitTicks = 5;
+				stage = Stage.SHOWCASE_SENTINEL_QUENCHED;
+			}
+			case SHOWCASE_SENTINEL_QUENCHED -> {
+				capture(mc, "mob_cinder_sentinel_quenched");
+				MinecraftServer server = mc.getSingleplayerServer();
+				require(server != null, "Singleplayer server missing during armor stand showcase");
+				server.execute(() -> {
+					ServerLevel level = server.overworld();
+					ServerPlayer sp = getSingleServerPlayer(server);
+					require(sp != null, "Missing player for armor stand showcase");
+					ArmorStand stand = new ArmorStand(EntityType.ARMOR_STAND, level);
+					stand.moveTo(arenaCenterX + 4.0, arenaGroundY, arenaPoolCenterZ - 4.0, 180.0F, 0.0F);
+					stand.setYRot(180.0F);
+					stand.yBodyRot = 180.0F;
+					stand.yHeadRot = 180.0F;
+					stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.EMBER_HELMET));
+					stand.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModItems.EMBER_CHESTPLATE));
+					stand.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ModItems.EMBER_LEGGINGS));
+					stand.setItemSlot(EquipmentSlot.FEET, new ItemStack(ModItems.EMBER_BOOTS));
+					level.addFreshEntity(stand);
+					armorStandEntityId = stand.getId();
+					sp.teleportTo(level, stand.getX() + 1.1, arenaGroundY + 1.1, stand.getZ() - 3.2, 18.0F, 4.0F);
+				});
+				waitTicks = 5;
+				stage = Stage.SHOWCASE_ARMOR_STAND;
+			}
+			case SHOWCASE_ARMOR_STAND -> {
+				capture(mc, "mob_ember_armor");
 				stage = Stage.DONE;
 			}
 			case DONE -> {
@@ -495,6 +630,70 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 		mc.getEntityModels().bakeLayer(ModModelLayers.EMBER_SOVEREIGN);
 		mc.getEntityModels().bakeLayer(ModModelLayers.PHOENIX);
 		LOGGER.info("All 6 custom entity renderers and 3 custom 3D model layers verified cleanly.");
+	}
+
+	private static void verifyBossAndSentinelModels(Minecraft mc) {
+		// 1. EmberSovereignModel: verify all animation states & smooth ANIM_RING_SLAM recovery (no snap on 1->0)
+		EmberSovereignModel sovModel = new EmberSovereignModel(mc.getEntityModels().bakeLayer(ModModelLayers.EMBER_SOVEREIGN));
+		EmberSovereignEntity sovProbe = ModEntities.EMBER_SOVEREIGN.create(mc.level);
+		require(sovProbe != null, "Failed to create client EmberSovereign probe");
+		for (int state : new int[]{
+			EmberSovereignEntity.ANIM_IDLE,
+			EmberSovereignEntity.ANIM_FLAME_WAVE,
+			EmberSovereignEntity.ANIM_RING_SLAM,
+			EmberSovereignEntity.ANIM_SUMMON,
+			EmberSovereignEntity.ANIM_MELEE
+		}) {
+			setClassEntityDataInt(EmberSovereignEntity.class, sovProbe, "ANIM_STATE", state);
+			setClassEntityDataInt(EmberSovereignEntity.class, sovProbe, "ATTACK_ANIM_TICKS", state == 0 ? 0 : 12);
+			sovModel.setupAnim(sovProbe, 1.2F, 0.6F, 50.0F, 20.0F, -5.0F);
+			assertAllPartsFinite(sovModel.root());
+		}
+		setClassEntityDataInt(EmberSovereignEntity.class, sovProbe, "ANIM_STATE", EmberSovereignEntity.ANIM_RING_SLAM);
+		setClassEntityDataInt(EmberSovereignEntity.class, sovProbe, "ATTACK_ANIM_TICKS", 1);
+		sovModel.setupAnim(sovProbe, 0.0F, 0.0F, 50.0F, 0.0F, 0.0F);
+		float slamEndArmX = sovModel.root().getChild("torso").getChild("right_arm").xRot;
+		setClassEntityDataInt(EmberSovereignEntity.class, sovProbe, "ANIM_STATE", EmberSovereignEntity.ANIM_IDLE);
+		setClassEntityDataInt(EmberSovereignEntity.class, sovProbe, "ATTACK_ANIM_TICKS", 0);
+		sovModel.setupAnim(sovProbe, 0.0F, 0.0F, 50.0F, 0.0F, 0.0F);
+		float idleArmX = sovModel.root().getChild("torso").getChild("right_arm").xRot;
+		require(Math.abs(slamEndArmX - idleArmX) < 0.25F,
+			"EmberSovereign ANIM_RING_SLAM must recover smoothly without arm snap (" + slamEndArmX + " vs " + idleArmX + ")");
+		sovProbe.discard();
+
+		// 2. CinderSentinelModel: verify idle, melee, shoot, and quenched shield drop
+		CinderSentinelModel sentModel = new CinderSentinelModel(mc.getEntityModels().bakeLayer(ModModelLayers.CINDER_SENTINEL));
+		CinderSentinelEntity sentProbe = ModEntities.CINDER_SENTINEL.create(mc.level);
+		require(sentProbe != null, "Failed to create client CinderSentinel probe");
+		for (int state : new int[]{CinderSentinelEntity.ANIM_IDLE, CinderSentinelEntity.ANIM_MELEE, CinderSentinelEntity.ANIM_SHOOT}) {
+			setClassEntityDataInt(CinderSentinelEntity.class, sentProbe, "ANIM_STATE", state);
+			setClassEntityDataInt(CinderSentinelEntity.class, sentProbe, "ANIM_TICKS", state == 0 ? 0 : 8);
+			sentProbe.setQuenched(false);
+			sentModel.setupAnim(sentProbe, 0.8F, 0.5F, 40.0F, -15.0F, 10.0F);
+			assertAllPartsFinite(sentModel.root());
+		}
+		float activeRingY = sentModel.root().getChild("shield_ring").y;
+		sentProbe.setQuenched(true);
+		sentModel.setupAnim(sentProbe, 0.0F, 0.0F, 40.0F, 0.0F, 0.0F);
+		assertAllPartsFinite(sentModel.root());
+		float quenchedRingY = sentModel.root().getChild("shield_ring").y;
+		require(quenchedRingY > activeRingY + 1.5F,
+			"Quenched CinderSentinel shield ring must visibly drop (" + quenchedRingY + " vs " + activeRingY + ")");
+		sentProbe.discard();
+	}
+
+	private static void verifyItemPropertyPredicates(Minecraft mc) {
+		var pullProp = ItemProperties.getProperty(new ItemStack(ModItems.EMBER_BOW), ResourceLocation.withDefaultNamespace("pull"));
+		var pullingProp = ItemProperties.getProperty(new ItemStack(ModItems.EMBER_BOW), ResourceLocation.withDefaultNamespace("pulling"));
+		var dimProp = ItemProperties.getProperty(new ItemStack(ModItems.PHOENIX_HEART), ResourceLocation.fromNamespaceAndPath("embercraft", "dim"));
+		require(pullProp != null && pullingProp != null && dimProp != null,
+			"Missing ItemProperties predicate(s) for EMBER_BOW or PHOENIX_HEART");
+		require(pullProp.call(new ItemStack(ModItems.EMBER_BOW), mc.level, null, 0) == 0.0F,
+			"EMBER_BOW pull predicate must return 0.0 with null entity");
+		require(pullingProp.call(new ItemStack(ModItems.EMBER_BOW), mc.level, null, 0) == 0.0F,
+			"EMBER_BOW pulling predicate must return 0.0 with null entity");
+		require(dimProp.call(new ItemStack(ModItems.PHOENIX_HEART), mc.level, null, 0) == 0.0F,
+			"PHOENIX_HEART dim predicate must return 0.0 in menus/null entity");
 	}
 
 	private static void verifyPhoenixPoseGeometry(Minecraft mc) {
@@ -719,15 +918,19 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 		}
 	}
 
-	@SuppressWarnings("unchecked")
 	private static void setEntityDataInt(PhoenixEntity phoenix, String fieldName, int value) {
+		setClassEntityDataInt(PhoenixEntity.class, phoenix, fieldName, value);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static void setClassEntityDataInt(Class<?> ownerClass, net.minecraft.world.entity.Entity entity, String fieldName, int value) {
 		try {
-			var field = PhoenixEntity.class.getDeclaredField(fieldName);
+			var field = ownerClass.getDeclaredField(fieldName);
 			field.setAccessible(true);
 			var accessor = (EntityDataAccessor<Integer>) field.get(null);
-			phoenix.getEntityData().set(accessor, value);
+			entity.getEntityData().set(accessor, value);
 		} catch (ReflectiveOperationException ex) {
-			throw new AssertionError("Failed to set " + fieldName + ": " + ex.getMessage(), ex);
+			throw new AssertionError("Failed to set " + ownerClass.getSimpleName() + "." + fieldName + ": " + ex.getMessage(), ex);
 		}
 	}
 

@@ -122,6 +122,14 @@ public class EmberSovereignEntity extends Monster {
 	}
 
 	@Override
+	public boolean isAlliedTo(Entity other) {
+		if (other instanceof EmberSovereignEntity || other instanceof CinderSentinelEntity) {
+			return true;
+		}
+		return super.isAlliedTo(other);
+	}
+
+	@Override
 	public void setCustomName(Component name) {
 		super.setCustomName(name);
 		this.bossEvent.setName(this.getDisplayName());
@@ -137,6 +145,12 @@ public class EmberSovereignEntity extends Monster {
 	public void stopSeenByPlayer(ServerPlayer player) {
 		super.stopSeenByPlayer(player);
 		this.bossEvent.removePlayer(player);
+	}
+
+	@Override
+	public void remove(RemovalReason reason) {
+		super.remove(reason);
+		this.bossEvent.removeAllPlayers();
 	}
 
 	@Override
@@ -313,6 +327,10 @@ public class EmberSovereignEntity extends Monster {
 		} else {
 			this.entityData.set(ENRAGED, false);
 			this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+			var speed = this.getAttribute(Attributes.MOVEMENT_SPEED);
+			if (speed != null) {
+				speed.setBaseValue(0.27);
+			}
 		}
 		this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
 	}

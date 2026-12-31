@@ -17,6 +17,7 @@ public class PhoenixRenderer extends MobRenderer<PhoenixEntity, PhoenixModel> {
 	private static final ResourceLocation TEXTURE_ASH = EmbercraftMod.id("textures/entity/phoenix_ash.png");
 	private static final ResourceLocation TEXTURE_REBORN = EmbercraftMod.id("textures/entity/phoenix_reborn.png");
 	private static final RenderType GLOW_TYPE = RenderType.eyes(EmbercraftMod.id("textures/entity/phoenix_glow.png"));
+	private static final RenderType REBORN_GLOW_TYPE = RenderType.eyes(EmbercraftMod.id("textures/entity/phoenix_reborn_glow.png"));
 
 	public PhoenixRenderer(EntityRendererProvider.Context context) {
 		super(context, new PhoenixModel(context.bakeLayer(ModModelLayers.PHOENIX)), 1.2F);
@@ -37,12 +38,42 @@ public class PhoenixRenderer extends MobRenderer<PhoenixEntity, PhoenixModel> {
 				if (entity.isRebirthing() && entity.getRebirthTicks() >= 6 && entity.getRebirthTicks() < 35) {
 					return;
 				}
+				boolean useRebornGlow = entity.isReborn() || (entity.isRebirthing() && entity.getRebirthTicks() >= 48);
+				if (useRebornGlow) {
+					return;
+				}
 				super.render(poseStack, buffer, packedLight, entity, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch);
 			}
 
 			@Override
 			public RenderType renderType() {
 				return GLOW_TYPE;
+			}
+		});
+		this.addLayer(new EyesLayer<>(this) {
+			@Override
+			public void render(
+				PoseStack poseStack,
+				MultiBufferSource buffer,
+				int packedLight,
+				PhoenixEntity entity,
+				float limbSwing,
+				float limbSwingAmount,
+				float partialTicks,
+				float ageInTicks,
+				float netHeadYaw,
+				float headPitch
+			) {
+				boolean useRebornGlow = entity.isReborn() || (entity.isRebirthing() && entity.getRebirthTicks() >= 48);
+				if (!useRebornGlow) {
+					return;
+				}
+				super.render(poseStack, buffer, packedLight, entity, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch);
+			}
+
+			@Override
+			public RenderType renderType() {
+				return REBORN_GLOW_TYPE;
 			}
 		});
 	}

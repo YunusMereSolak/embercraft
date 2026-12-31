@@ -63,7 +63,9 @@ public final class EmberArmorHandler {
 	 * and avoids healing Absorption hearts back as real HP.
 	 */
 	private static boolean onAllowDamage(LivingEntity victim, DamageSource source, float amount) {
-		if (REDUCING_FIRE_DAMAGE.get() || amount <= 0.0F || !source.is(DamageTypeTags.IS_FIRE)
+		if (REDUCING_FIRE_DAMAGE.get() || amount <= 0.0F
+			|| !source.is(DamageTypeTags.IS_FIRE)
+			|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
 			|| !victim.isAlive() || victim.fireImmune()
 			|| victim.hasEffect(MobEffects.FIRE_RESISTANCE) || victim.isInvulnerableTo(source)) {
 			return true;

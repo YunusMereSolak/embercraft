@@ -303,6 +303,27 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 		}
 		Vec3 spawnPos = Vec3.atBottomCenterOf(pos.above());
 		boss.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, summoner != null ? summoner.getYRot() + 180.0F : 0.0F, 0.0F);
+		if (!level.noCollision(boss)) {
+			outer:
+			for (int radius = 1; radius <= 2; radius++) {
+				for (int dx = -radius; dx <= radius; dx++) {
+					for (int dz = -radius; dz <= radius; dz++) {
+						if (Math.abs(dx) != radius && Math.abs(dz) != radius) {
+							continue;
+						}
+						Vec3 alt = Vec3.atBottomCenterOf(pos.offset(dx, 1, dz));
+						boss.moveTo(alt.x, alt.y, alt.z, boss.getYRot(), 0.0F);
+						if (level.noCollision(boss)) {
+							spawnPos = alt;
+							break outer;
+						}
+					}
+				}
+			}
+			if (!level.noCollision(boss)) {
+				boss.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, boss.getYRot(), 0.0F);
+			}
+		}
 		if (!level.addFreshEntity(boss)) {
 			return null;
 		}
@@ -320,6 +341,7 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 	public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
 		if (!level.isClientSide && state.getValue(LIT) && !entity.isSteppingCarefully()
 			&& entity instanceof LivingEntity && !(entity instanceof ArmorStand)
+			&& !(entity instanceof Player p && (p.isCreative() || p.isSpectator()))
 			&& !entity.fireImmune() && !EmberArmorHandler.hasAnyEmberArmor(entity)) {
 			entity.igniteForSeconds(2.0F);
 		}

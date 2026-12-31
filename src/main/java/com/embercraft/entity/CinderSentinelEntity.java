@@ -9,6 +9,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -112,6 +113,14 @@ public class CinderSentinelEntity extends Monster {
 	}
 
 	@Override
+	public boolean isAlliedTo(Entity other) {
+		if (other instanceof CinderSentinelEntity || other instanceof EmberSovereignEntity) {
+			return true;
+		}
+		return super.isAlliedTo(other);
+	}
+
+	@Override
 	public boolean doHurtTarget(Entity target) {
 		this.startAnim(ANIM_MELEE, 14);
 		boolean hit = super.doHurtTarget(target);
@@ -127,7 +136,9 @@ public class CinderSentinelEntity extends Monster {
 			this.setQuenched(true);
 			this.playSound(ModSounds.CINDER_SENTINEL_QUENCH, 1.0F, 1.05F);
 		}
-		float finalAmount = this.isQuenched() ? amount * FireMechanics.SENTINEL_QUENCHED_DAMAGE_MULTIPLIER : amount;
+		float finalAmount = this.isQuenched() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+			? amount * FireMechanics.SENTINEL_QUENCHED_DAMAGE_MULTIPLIER
+			: amount;
 		return super.hurt(source, finalAmount);
 	}
 
@@ -190,7 +201,7 @@ public class CinderSentinelEntity extends Monster {
 	@Override
 	public void readAdditionalSaveData(CompoundTag tag) {
 		super.readAdditionalSaveData(tag);
-		this.quenchedTicks = tag.getInt("QuenchedTicks");
+		this.quenchedTicks = Math.max(0, Math.min(600, tag.getInt("QuenchedTicks")));
 		this.entityData.set(QUENCHED, this.quenchedTicks > 0);
 	}
 

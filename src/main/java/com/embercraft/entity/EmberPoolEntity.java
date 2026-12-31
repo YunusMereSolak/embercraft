@@ -6,6 +6,8 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -50,6 +52,12 @@ public class EmberPoolEntity extends Entity {
 		double radius = FireMechanics.EMBER_FLASK_RADIUS;
 
 		if (this.level() instanceof ServerLevel serverLevel) {
+			if (this.isInWater()) {
+				serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8F, 1.0F);
+				serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.2, this.getZ(), 10, 0.6, 0.2, 0.6, 0.02);
+				this.discard();
+				return;
+			}
 			this.remainingTicks--;
 			if (this.remainingTicks % 2 == 0) {
 				for (int i = 0; i < 8; i++) {
@@ -102,7 +110,7 @@ public class EmberPoolEntity extends Entity {
 	@Override
 	protected void readAdditionalSaveData(CompoundTag tag) {
 		if (tag.contains("RemainingTicks")) {
-			this.remainingTicks = Math.max(0, tag.getInt("RemainingTicks"));
+			this.remainingTicks = Math.max(0, Math.min(FireMechanics.EMBER_FLASK_DURATION_TICKS * 4, tag.getInt("RemainingTicks")));
 		}
 		if (tag.hasUUID("Owner")) {
 			this.ownerUuid = tag.getUUID("Owner");

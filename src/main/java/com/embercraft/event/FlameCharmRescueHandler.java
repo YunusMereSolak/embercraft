@@ -25,7 +25,8 @@ public final class FlameCharmRescueHandler {
 		if (!(entity instanceof Player player) || !(entity.level() instanceof ServerLevel serverLevel)) {
 			return true;
 		}
-		if (!source.is(DamageTypeTags.IS_FIRE) || amount <= 0.0F || !player.isAlive()
+		if (!source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+			|| amount <= 0.0F || !player.isAlive()
 			|| player.isCreative() || player.isSpectator() || player.fireImmune()
 			|| player.hasEffect(MobEffects.FIRE_RESISTANCE) || player.isInvulnerableTo(source)) {
 			return true;

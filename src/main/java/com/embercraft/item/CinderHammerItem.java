@@ -33,7 +33,7 @@ public class CinderHammerItem extends PickaxeItem {
 
 	@Override
 	public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-		if (!attacker.level().isClientSide) {
+		if (!attacker.level().isClientSide && CombatSafety.canHarmTarget(attacker, target)) {
 			target.igniteForSeconds(3.0F);
 			if (attacker.level() instanceof ServerLevel serverLevel && attacker.fallDistance > 1.5F) {
 				triggerShockwave(serverLevel, attacker, target.position());
@@ -45,7 +45,7 @@ public class CinderHammerItem extends PickaxeItem {
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		if (player.getCooldowns().isOnCooldown(this)) {
+		if (player.isSpectator() || player.getCooldowns().isOnCooldown(this)) {
 			return InteractionResultHolder.pass(stack);
 		}
 		if (!level.isClientSide && level instanceof ServerLevel serverLevel) {

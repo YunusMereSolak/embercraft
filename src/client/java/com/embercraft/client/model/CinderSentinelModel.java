@@ -89,10 +89,34 @@ public class CinderSentinelModel extends EntityModel<CinderSentinelEntity> {
 		return LayerDefinition.create(mesh, 64, 64);
 	}
 
+	public ModelPart root() {
+		return this.root;
+	}
+
+	private void resetPose() {
+		this.torso.y = 11.0F;
+		this.torso.xRot = 0.0F;
+		this.torso.yRot = 0.0F;
+		this.head.xRot = 0.0F;
+		this.head.yRot = 0.0F;
+		this.rightArm.xRot = 0.0F;
+		this.rightArm.zRot = 0.08F;
+		this.leftArm.xRot = 0.0F;
+		this.leftArm.zRot = -0.08F;
+		this.rightForearm.xRot = -0.25F;
+		this.leftForearm.xRot = -0.25F;
+		this.rightLeg.xRot = 0.0F;
+		this.leftLeg.xRot = 0.0F;
+		this.shieldRing.y = 4.5F;
+		this.shieldRing.xRot = 0.0F;
+		this.shieldRing.yRot = 0.0F;
+	}
+
 	@Override
 	public void setupAnim(CinderSentinelEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
-		this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
+		resetPose();
+		this.head.yRot = Mth.clamp(netHeadYaw, -70.0F, 70.0F) * ((float) Math.PI / 180.0F);
+		this.head.xRot = Mth.clamp(headPitch, -55.0F, 55.0F) * ((float) Math.PI / 180.0F);
 
 		float breathe = Mth.sin(ageInTicks * 0.1F) * 0.35F;
 		this.torso.y = 11.0F + breathe;

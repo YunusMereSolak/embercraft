@@ -25,6 +25,9 @@ public class FirebornMobEffect extends MobEffect {
 
 	@Override
 	public boolean applyEffectTick(LivingEntity entity, int amplifier) {
+		if (entity.level().isClientSide) {
+			return true;
+		}
 		if (isInFireContext(entity)) {
 			entity.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 40, amplifier, true, false, true));
 			entity.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 40, amplifier, true, false, true));

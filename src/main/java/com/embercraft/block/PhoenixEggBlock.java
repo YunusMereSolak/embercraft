@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
@@ -174,7 +175,13 @@ public class PhoenixEggBlock extends Block {
 		if (!level.isClientSide && state.is(ModBlocks.PHOENIX_EGG)) {
 			BlockPos origin = getOrigin(pos, state);
 			boolean isOrigin = pos.equals(origin);
-			if (!player.getAbilities().instabuild && !isOrigin && level.getBlockState(origin).is(ModBlocks.PHOENIX_EGG)) {
+			BlockState originState = level.getBlockState(origin);
+			boolean originIntact = originState.is(ModBlocks.PHOENIX_EGG)
+				&& originState.getValue(PART_X) == 0
+				&& originState.getValue(PART_Y) == 0
+				&& originState.getValue(PART_Z) == 0;
+			if (!player.getAbilities().instabuild && !isOrigin && originIntact
+				&& level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) {
 				// Origin won't invoke its loot table when removed via UPDATE_SUPPRESS_DROPS, so drop 1 egg explicitly.
 				popResource(level, origin, new ItemStack(ModBlocks.PHOENIX_EGG.asItem()));
 			}

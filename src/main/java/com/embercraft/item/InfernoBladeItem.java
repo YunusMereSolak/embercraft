@@ -30,14 +30,13 @@ public class InfernoBladeItem extends SwordItem {
 
 	@Override
 	public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-		if (!attacker.level().isClientSide) {
+		if (!attacker.level().isClientSide && CombatSafety.canHarmTarget(attacker, target)) {
 			boolean wasAlreadyOnFire = target.isOnFire();
 			target.igniteForSeconds(FireMechanics.INFERNO_BLADE_IGNITE_SECONDS);
 
 			float bonusDamage = FireMechanics.computeInfernoBonusDamage(wasAlreadyOnFire);
 			if (bonusDamage > 0.0F && target.isAlive() && !target.fireImmune()
-				&& !target.hasEffect(MobEffects.FIRE_RESISTANCE)
-				&& CombatSafety.canHarmTarget(attacker, target)) {
+				&& !target.hasEffect(MobEffects.FIRE_RESISTANCE)) {
 				int prevInvuln = target.invulnerableTime;
 				target.invulnerableTime = 0;
 				target.hurt(attacker.level().damageSources().onFire(), bonusDamage);
@@ -64,7 +63,7 @@ public class InfernoBladeItem extends SwordItem {
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		if (player.getCooldowns().isOnCooldown(this)) {
+		if (player.isSpectator() || player.getCooldowns().isOnCooldown(this)) {
 			return InteractionResultHolder.pass(stack);
 		}
 
