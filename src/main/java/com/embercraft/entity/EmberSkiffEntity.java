@@ -10,7 +10,9 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.ContainerHelper;
@@ -27,7 +29,10 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -45,6 +50,15 @@ public class EmberSkiffEntity extends Entity {
 	private static final EntityDataAccessor<Integer> BOOST_TICKS = SynchedEntityData.defineId(
 		EmberSkiffEntity.class, EntityDataSerializers.INT
 	);
+	private static final EntityDataAccessor<Integer> DATA_ID_HURT = SynchedEntityData.defineId(
+		EmberSkiffEntity.class, EntityDataSerializers.INT
+	);
+	private static final EntityDataAccessor<Integer> DATA_ID_HURTDIR = SynchedEntityData.defineId(
+		EmberSkiffEntity.class, EntityDataSerializers.INT
+	);
+	private static final EntityDataAccessor<Float> DATA_ID_DAMAGE = SynchedEntityData.defineId(
+		EmberSkiffEntity.class, EntityDataSerializers.FLOAT
+	);
 
 	private final SimpleContainer chestInventory = new SimpleContainer(27);
 	private int paddleSoundCooldown;
@@ -60,6 +74,39 @@ public class EmberSkiffEntity extends Entity {
 		builder.define(HAS_CHEST, false);
 		builder.define(BOOST_FUEL, 0);
 		builder.define(BOOST_TICKS, 0);
+		builder.define(DATA_ID_HURT, 0);
+		builder.define(DATA_ID_HURTDIR, 1);
+		builder.define(DATA_ID_DAMAGE, 0.0F);
+	}
+
+	public int getHurtTime() {
+		return this.entityData.get(DATA_ID_HURT);
+	}
+
+	public void setHurtTime(int hurtTime) {
+		this.entityData.set(DATA_ID_HURT, hurtTime);
+	}
+
+	public int getHurtDir() {
+		return this.entityData.get(DATA_ID_HURTDIR);
+	}
+
+	public void setHurtDir(int hurtDir) {
+		this.entityData.set(DATA_ID_HURTDIR, hurtDir);
+	}
+
+	public float getDamage() {
+		return this.entityData.get(DATA_ID_DAMAGE);
+	}
+
+	public void setDamage(float damage) {
+		this.entityData.set(DATA_ID_DAMAGE, damage);
+	}
+
+	public static boolean isAllowedBreakTool(ItemStack stack) {
+		return stack.is(Items.DIAMOND_PICKAXE)
+			|| stack.is(Items.NETHERITE_PICKAXE)
+			|| stack.is(ModItems.EMBER_PICKAXE);
 	}
 
 	public boolean hasChest() {
@@ -159,6 +206,12 @@ public class EmberSkiffEntity extends Entity {
 	@Override
 	public void tick() {
 		super.tick();
+		if (this.getHurtTime() > 0) {
+			this.setHurtTime(this.getHurtTime() - 1);
+		}
+		if (this.getDamage() > 0.0F) {
+			this.setDamage(Math.max(0.0F, this.getDamage() - 1.0F));
+		}
 		int boost = this.getBoostTicks();
 		if (!this.level().isClientSide && boost > 0) {
 			this.entityData.set(BOOST_TICKS, boost - 1);
@@ -220,19 +273,62 @@ public class EmberSkiffEntity extends Entity {
 	}
 
 	@Override
+	public void animateHurt(float yaw) {
+		this.setHurtDir(-this.getHurtDir());
+		this.setHurtTime(10);
+		this.setDamage(this.getDamage() * 11.0F);
+	}
+
+	@Override
+	public ItemStack getPickResult() {
+		return new ItemStack(this.hasChest() ? ModItems.CHEST_EMBER_SKIFF : ModItems.EMBER_SKIFF);
+	}
+
+	@Override
 	public boolean hurt(DamageSource source, float amount) {
 		if (this.level().isClientSide || this.isRemoved()) {
 			return true;
 		}
-		if (source.getEntity() instanceof Player p && p.isShiftKeyDown()) {
-			if (this.hasChest()) {
-				Containers.dropContents(this.level(), this.blockPosition(), this.chestInventory);
-			}
-			this.spawnAtLocation(this.hasChest() ? ModItems.CHEST_EMBER_SKIFF : ModItems.EMBER_SKIFF);
+		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			this.discard();
 			return true;
 		}
-		return super.hurt(source, amount);
+		if (!(source.getEntity() instanceof Player player) || !isAllowedBreakTool(player.getMainHandItem())) {
+			if (source.getEntity() instanceof Player) {
+				this.level().playSound(null, this.blockPosition(), SoundEvents.BASALT_HIT, SoundSource.NEUTRAL, 0.5F, 1.4F);
+			}
+			return false;
+		}
+		this.setHurtDir(-this.getHurtDir());
+		this.setHurtTime(10);
+		this.markHurt();
+		float hitDamage = Mth.clamp(amount * 3.0F, 11.0F, 16.0F);
+		this.setDamage(this.getDamage() + hitDamage);
+		this.gameEvent(GameEvent.ENTITY_DAMAGE, player);
+		boolean creative = player.getAbilities().instabuild;
+		if (creative || this.getDamage() > 40.0F) {
+			this.ejectPassengers();
+			if (this.hasChest()) {
+				Containers.dropContents(this.level(), this.blockPosition(), this.chestInventory);
+			}
+			if (!creative && this.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
+				this.spawnAtLocation(this.hasChest() ? ModItems.CHEST_EMBER_SKIFF : ModItems.EMBER_SKIFF);
+			}
+			this.level().playSound(null, this.blockPosition(), SoundEvents.BASALT_BREAK, SoundSource.NEUTRAL, 0.9F, 0.9F);
+			if (this.level() instanceof ServerLevel sl) {
+				sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.35, this.getZ(), 10, 0.4, 0.2, 0.4, 0.04);
+				sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.35, this.getZ(), 8, 0.35, 0.18, 0.35, 0.05);
+			}
+			this.gameEvent(GameEvent.ENTITY_DIE, player);
+			this.discard();
+		} else {
+			this.level().playSound(null, this.blockPosition(), SoundEvents.BASALT_HIT, SoundSource.NEUTRAL, 0.75F, 0.95F + this.random.nextFloat() * 0.2F);
+			if (this.level() instanceof ServerLevel sl) {
+				sl.sendParticles(ParticleTypes.ASH, this.getX(), this.getY() + 0.35, this.getZ(), 5, 0.3, 0.15, 0.3, 0.02);
+				sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.35, this.getZ(), 3, 0.25, 0.12, 0.25, 0.03);
+			}
+		}
+		return true;
 	}
 
 	@Override

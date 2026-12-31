@@ -32,6 +32,14 @@ public class EmberSkiffRenderer extends EntityRenderer<EmberSkiffEntity> {
 		poseStack.pushPose();
 		poseStack.translate(0.0, 0.35, 0.0);
 		poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - Mth.lerp(partialTick, entity.yRotO, entity.getYRot())));
+		float hurtTime = (float) entity.getHurtTime() - partialTick;
+		float damage = entity.getDamage() - partialTick;
+		if (damage < 0.0F) {
+			damage = 0.0F;
+		}
+		if (hurtTime > 0.0F) {
+			poseStack.mulPose(Axis.XP.rotationDegrees(Mth.sin(hurtTime) * hurtTime * damage / 10.0F * (float) entity.getHurtDir()));
+		}
 		float bob = Mth.sin((entity.tickCount + partialTick) * 0.1F) * 0.03F;
 		poseStack.translate(0.0, bob, 0.0);
 		poseStack.scale(-1.0F, -1.0F, 1.0F);

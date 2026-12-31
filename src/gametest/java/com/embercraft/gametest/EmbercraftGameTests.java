@@ -2458,6 +2458,114 @@ public class EmbercraftGameTests implements FabricGameTest {
 		});
 	}
 
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void emberSkiffBreaksOnlyWithDiamondNetheriteOrEmberPickaxe(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Vec3 spawnPos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 2, 3)));
+		Player survival = helper.makeMockPlayer(GameType.SURVIVAL);
+		Player creative = helper.makeMockPlayer(GameType.CREATIVE);
+		creative.getAbilities().instabuild = true;
+
+		// 1. Wrong tools (bare hand, iron pickaxe, stone pickaxe, diamond sword) cannot break or damage skiff
+		com.embercraft.entity.EmberSkiffEntity skiff = ModEntities.EMBER_SKIFF.create(level);
+		assertTrue(helper, skiff != null, "EmberSkiffEntity failed to create");
+		skiff.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, 0.0F, 0.0F);
+		level.addFreshEntity(skiff);
+
+		for (ItemStack tool : List.of(
+			ItemStack.EMPTY,
+			new ItemStack(Items.IRON_PICKAXE),
+			new ItemStack(Items.STONE_PICKAXE),
+			new ItemStack(Items.DIAMOND_SWORD)
+		)) {
+			survival.setItemInHand(InteractionHand.MAIN_HAND, tool);
+			assertTrue(helper, !skiff.hurt(level.damageSources().playerAttack(survival), 5.0F),
+				"Skiff must NOT take damage from " + tool.getItem());
+			assertTrue(helper, skiff.getDamage() == 0.0F && skiff.getHurtTime() == 0 && !skiff.isRemoved(),
+				"Skiff state must remain untouched after invalid tool hit: " + tool.getItem());
+		}
+
+		// 2. Survival + Diamond Pickaxe: wobble state, tick decay, then break & drop EMBER_SKIFF
+		survival.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+		assertTrue(helper, skiff.hurt(level.damageSources().playerAttack(survival), 5.0F),
+			"Diamond Pickaxe must damage Ember Skiff");
+		assertTrue(helper, skiff.getHurtTime() == 10 && skiff.getHurtDir() == -1 && skiff.getDamage() > 0.0F && !skiff.isRemoved(),
+			"First Diamond Pickaxe hit must trigger boat wobble state without destroying skiff");
+		float damageBeforeTick = skiff.getDamage();
+		skiff.tick();
+		assertTrue(helper, skiff.getHurtTime() == 9 && Math.abs((damageBeforeTick - 1.0F) - skiff.getDamage()) < 0.001F,
+			"Skiff tick must decay hurtTime by 1 and damage by 1.0");
+		for (int i = 0; i < 4 && !skiff.isRemoved(); i++) {
+			skiff.hurt(level.damageSources().playerAttack(survival), 5.0F);
+		}
+		assertTrue(helper, skiff.isRemoved(), "Repeated Diamond Pickaxe hits must break Ember Skiff");
+		List<ItemEntity> skiffDrops = level.getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(new BlockPos(3, 2, 3))).inflate(3.0),
+			e -> e.getItem().is(ModItems.EMBER_SKIFF));
+		assertTrue(helper, !skiffDrops.isEmpty(), "Breaking skiff in Survival must drop EMBER_SKIFF");
+		skiffDrops.forEach(ItemEntity::discard);
+
+		// 3. Survival + Netherite Pickaxe on chested skiff drops both CHEST_EMBER_SKIFF and chest contents
+		com.embercraft.entity.EmberSkiffEntity chestSkiff = ModEntities.EMBER_SKIFF.create(level);
+		assertTrue(helper, chestSkiff != null, "Chested EmberSkiffEntity failed to create");
+		chestSkiff.setHasChest(true);
+		chestSkiff.getChestInventory().setItem(0, new ItemStack(ModItems.EMBER_CRYSTAL, 3));
+		chestSkiff.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, 0.0F, 0.0F);
+		level.addFreshEntity(chestSkiff);
+		survival.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+		for (int i = 0; i < 5 && !chestSkiff.isRemoved(); i++) {
+			chestSkiff.hurt(level.damageSources().playerAttack(survival), 6.0F);
+		}
+		assertTrue(helper, chestSkiff.isRemoved(), "Netherite Pickaxe must break chested Ember Skiff");
+		AABB dropBox = new AABB(helper.absolutePos(new BlockPos(3, 2, 3))).inflate(3.0);
+		List<ItemEntity> chestSkiffDrops = level.getEntitiesOfClass(ItemEntity.class, dropBox,
+			e -> e.getItem().is(ModItems.CHEST_EMBER_SKIFF));
+		List<ItemEntity> crystalDrops = level.getEntitiesOfClass(ItemEntity.class, dropBox,
+			e -> e.getItem().is(ModItems.EMBER_CRYSTAL) && e.getItem().getCount() == 3);
+		assertTrue(helper, !chestSkiffDrops.isEmpty() && !crystalDrops.isEmpty(),
+			"Breaking chested skiff must drop both CHEST_EMBER_SKIFF and its contents");
+		chestSkiffDrops.forEach(ItemEntity::discard);
+		crystalDrops.forEach(ItemEntity::discard);
+
+		// 4. Survival + Ember Pickaxe breaks skiff and drops EMBER_SKIFF
+		com.embercraft.entity.EmberSkiffEntity emberSkiff = ModEntities.EMBER_SKIFF.create(level);
+		assertTrue(helper, emberSkiff != null, "Ember Skiff for Ember Pickaxe failed to create");
+		emberSkiff.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, 0.0F, 0.0F);
+		level.addFreshEntity(emberSkiff);
+		survival.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.EMBER_PICKAXE));
+		for (int i = 0; i < 5 && !emberSkiff.isRemoved(); i++) {
+			emberSkiff.hurt(level.damageSources().playerAttack(survival), 5.0F);
+		}
+		assertTrue(helper, emberSkiff.isRemoved(), "Ember Pickaxe must break Ember Skiff");
+		List<ItemEntity> emberDrops = level.getEntitiesOfClass(ItemEntity.class, dropBox,
+			e -> e.getItem().is(ModItems.EMBER_SKIFF));
+		assertTrue(helper, !emberDrops.isEmpty(), "Ember Pickaxe break must drop EMBER_SKIFF");
+		emberDrops.forEach(ItemEntity::discard);
+
+		// 5. Creative bare hand blocked; Creative Diamond Pickaxe breaks in 1 hit with 0 drops
+		com.embercraft.entity.EmberSkiffEntity creativeSkiff = ModEntities.EMBER_SKIFF.create(level);
+		assertTrue(helper, creativeSkiff != null, "Creative EmberSkiff failed to create");
+		creativeSkiff.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, 0.0F, 0.0F);
+		level.addFreshEntity(creativeSkiff);
+		creative.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		assertTrue(helper, !creativeSkiff.hurt(level.damageSources().playerAttack(creative), 5.0F) && !creativeSkiff.isRemoved(),
+			"Creative bare hand must NOT break Ember Skiff");
+		creative.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+		assertTrue(helper, creativeSkiff.hurt(level.damageSources().playerAttack(creative), 5.0F) && creativeSkiff.isRemoved(),
+			"Creative Diamond Pickaxe must break Ember Skiff in 1 hit");
+		assertTrue(helper, level.getEntitiesOfClass(ItemEntity.class, dropBox, e -> e.getItem().is(ModItems.EMBER_SKIFF)).isEmpty(),
+			"Creative break must NOT drop skiff item");
+
+		// 6. genericKill (/kill) removes skiff cleanly
+		com.embercraft.entity.EmberSkiffEntity killSkiff = ModEntities.EMBER_SKIFF.create(level);
+		assertTrue(helper, killSkiff != null, "Kill test EmberSkiff failed to create");
+		killSkiff.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, 0.0F, 0.0F);
+		level.addFreshEntity(killSkiff);
+		assertTrue(helper, killSkiff.hurt(level.damageSources().genericKill(), Float.MAX_VALUE) && killSkiff.isRemoved(),
+			"/kill (genericKill) must remove Ember Skiff");
+
+		helper.succeed();
+	}
+
 	private static void assertTrue(GameTestHelper helper, boolean condition, String message) {
 		if (!condition) {
 			helper.fail(message);
