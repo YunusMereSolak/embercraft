@@ -72,6 +72,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ArmorMaterials;
+import net.minecraft.world.item.armortrim.ArmorTrim;
+import net.minecraft.world.item.armortrim.TrimPattern;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SmithingRecipeInput;
 
 import java.util.List;
 
@@ -2340,6 +2347,71 @@ public class EmbercraftGameTests implements FabricGameTest {
 			p1.discard();
 			p2.discard();
 		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void emberArmorTrimWorksInSmithingTableOnVanillaAndEmberArmor(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		var recipeManager = level.getRecipeManager();
+		var registries = level.registryAccess();
+
+		ItemStack template = new ItemStack(ModItems.EMBER_ARMOR_TRIM_SMITHING_TEMPLATE);
+		boolean acceptedInSlot0 = recipeManager.getAllRecipesFor(RecipeType.SMITHING).stream()
+			.anyMatch(holder -> holder.value().isTemplateIngredient(template));
+		assertTrue(helper, acceptedInSlot0,
+			"Smithing Table slot 0 must accept ember_armor_trim_smithing_template via a smithing_trim recipe");
+
+		ResourceKey<TrimPattern> emberPatternKey = ResourceKey.create(Registries.TRIM_PATTERN, EmbercraftMod.id("ember"));
+		assertTrue(helper, registries.registryOrThrow(Registries.TRIM_PATTERN).containsKey(emberPatternKey),
+			"embercraft:ember trim pattern must be registered");
+
+		// 1. Vanilla Diamond Chestplate + Gold Ingot
+		SmithingRecipeInput diamondGoldInput = new SmithingRecipeInput(
+			template.copy(), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.GOLD_INGOT)
+		);
+		var diamondGoldRecipe = recipeManager.getRecipeFor(RecipeType.SMITHING, diamondGoldInput, level);
+		assertTrue(helper, diamondGoldRecipe.isPresent(), "Smithing recipe must match Diamond Chestplate + Gold Ingot");
+		ItemStack diamondGoldResult = diamondGoldRecipe.get().value().assemble(diamondGoldInput, registries);
+		ArmorTrim diamondGoldTrim = diamondGoldResult.get(DataComponents.TRIM);
+		assertTrue(helper, diamondGoldTrim != null
+				&& diamondGoldTrim.pattern().value().assetId().equals(EmbercraftMod.id("ember"))
+				&& diamondGoldTrim.material().value().assetName().equals("gold"),
+			"Resulting Diamond Chestplate must have embercraft:ember trim with gold material");
+
+		// 2. Ember Chestplate + Diamond
+		SmithingRecipeInput emberDiamondInput = new SmithingRecipeInput(
+			template.copy(), new ItemStack(ModItems.EMBER_CHESTPLATE), new ItemStack(Items.DIAMOND)
+		);
+		var emberDiamondRecipe = recipeManager.getRecipeFor(RecipeType.SMITHING, emberDiamondInput, level);
+		assertTrue(helper, emberDiamondRecipe.isPresent(), "Smithing recipe must match Ember Chestplate + Diamond");
+		ItemStack emberDiamondResult = emberDiamondRecipe.get().value().assemble(emberDiamondInput, registries);
+		ArmorTrim emberDiamondTrim = emberDiamondResult.get(DataComponents.TRIM);
+		assertTrue(helper, emberDiamondTrim != null
+				&& emberDiamondTrim.pattern().value().assetId().equals(EmbercraftMod.id("ember"))
+				&& emberDiamondTrim.material().value().assetName().equals("diamond"),
+			"Resulting Ember Chestplate must have embercraft:ember trim with diamond material");
+
+		// 3. Same-material Diamond Leggings + Diamond -> _darker inner texture
+		SmithingRecipeInput diamondDarkerInput = new SmithingRecipeInput(
+			template.copy(), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND)
+		);
+		var diamondDarkerRecipe = recipeManager.getRecipeFor(RecipeType.SMITHING, diamondDarkerInput, level);
+		assertTrue(helper, diamondDarkerRecipe.isPresent(), "Smithing recipe must match Diamond Leggings + Diamond");
+		ItemStack diamondDarkerResult = diamondDarkerRecipe.get().value().assemble(diamondDarkerInput, registries);
+		ArmorTrim diamondDarkerTrim = diamondDarkerResult.get(DataComponents.TRIM);
+		assertTrue(helper, diamondDarkerTrim != null
+				&& diamondDarkerTrim.innerTexture(ArmorMaterials.DIAMOND)
+					.equals(EmbercraftMod.id("trims/models/armor/ember_leggings_diamond_darker")),
+			"Diamond-on-Diamond leggings trim must resolve to ember_leggings_diamond_darker");
+
+		// 4. Negative check: non-armor item (Stick) must NOT match
+		SmithingRecipeInput invalidInput = new SmithingRecipeInput(
+			template.copy(), new ItemStack(Items.STICK), new ItemStack(Items.GOLD_INGOT)
+		);
+		assertTrue(helper, recipeManager.getRecipeFor(RecipeType.SMITHING, invalidInput, level).isEmpty(),
+			"Smithing trim recipe must NOT match non-armor item (Stick)");
+
 		helper.succeed();
 	}
 

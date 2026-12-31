@@ -1,5 +1,6 @@
 {
   "asset_id": "embercraft:ember",
+  "decal": false,
   "description": {
     "translate": "trim_pattern.embercraft.ember"
   },

@@ -6,7 +6,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import javax.imageio.ImageIO;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -464,6 +466,72 @@ class ModAssetsAndDataTest {
 		String needsIron = Files.readString(RESOURCES.resolve("data/minecraft/tags/block/needs_iron_tool.json"));
 		assertFalse(needsIron.contains("embercraft:phoenix_egg"),
 			"phoenix_egg has no requiresCorrectToolForDrops and must not be in needs_iron_tool.json (origin/non-origin drop consistency)");
+	}
+
+	@Test
+	void emberArmorTrimRecipePatternAtlasAndPaletteAreValid() throws IOException {
+		Path recipePath = DATA.resolve("recipe/ember_armor_trim_smithing_template_smithing_trim.json");
+		assertTrue(Files.exists(recipePath), "Missing smithing_trim recipe for ember_armor_trim_smithing_template");
+		JsonObject recipe = JsonParser.parseString(Files.readString(recipePath)).getAsJsonObject();
+		assertEquals("minecraft:smithing_trim", recipe.get("type").getAsString());
+		assertEquals("embercraft:ember_armor_trim_smithing_template", recipe.getAsJsonObject("template").get("item").getAsString());
+		assertEquals("minecraft:trimmable_armor", recipe.getAsJsonObject("base").get("tag").getAsString());
+		assertEquals("minecraft:trim_materials", recipe.getAsJsonObject("addition").get("tag").getAsString());
+
+		Path patternPath = DATA.resolve("trim_pattern/ember.json");
+		assertTrue(Files.exists(patternPath), "Missing trim_pattern/ember.json");
+		JsonObject pattern = JsonParser.parseString(Files.readString(patternPath)).getAsJsonObject();
+		assertEquals("embercraft:ember", pattern.get("asset_id").getAsString());
+		assertEquals("embercraft:ember_armor_trim_smithing_template", pattern.get("template_item").getAsString());
+		assertTrue(pattern.has("decal"), "trim_pattern/ember.json must declare decal");
+		assertFalse(pattern.get("decal").getAsBoolean(), "trim_pattern/ember.json decal must be false");
+
+		Path atlasPath = RESOURCES.resolve("assets/minecraft/atlases/armor_trims.json");
+		assertTrue(Files.exists(atlasPath), "Missing assets/minecraft/atlases/armor_trims.json");
+		JsonObject source = JsonParser.parseString(Files.readString(atlasPath)).getAsJsonObject()
+			.getAsJsonArray("sources").get(0).getAsJsonObject();
+		List<String> textures = source.getAsJsonArray("textures").asList().stream()
+			.map(JsonElement::getAsString).toList();
+		assertTrue(textures.contains("embercraft:trims/models/armor/ember"), "Atlas missing ember texture");
+		assertTrue(textures.contains("embercraft:trims/models/armor/ember_leggings"), "Atlas missing ember_leggings texture");
+
+		JsonObject perms = source.getAsJsonObject("permutations");
+		for (String mat : List.of(
+			"quartz", "iron", "gold", "diamond", "netherite", "redstone", "copper", "emerald", "lapis", "amethyst",
+			"iron_darker", "gold_darker", "diamond_darker", "netherite_darker"
+		)) {
+			assertTrue(perms.has(mat), "Atlas armor_trims.json missing permutation: " + mat);
+		}
+
+		for (String texRel : List.of(
+			"textures/trims/models/armor/ember.png",
+			"textures/trims/models/armor/ember_leggings.png"
+		)) {
+			Path texPath = ASSETS.resolve(texRel);
+			assertTrue(Files.exists(texPath), "Missing trim texture: " + texPath);
+			BufferedImage img = ImageIO.read(texPath.toFile());
+			assertNotNull(img, "Failed to read trim PNG: " + texPath);
+			assertEquals(64, img.getWidth(), "Trim texture width must be 64: " + texPath);
+			assertEquals(32, img.getHeight(), "Trim texture height must be 32: " + texPath);
+			int opaqueCount = 0;
+			for (int y = 0; y < img.getHeight(); y++) {
+				for (int x = 0; x < img.getWidth(); x++) {
+					int argb = img.getRGB(x, y);
+					int a = (argb >>> 24) & 0xFF;
+					if (a == 0) {
+						continue;
+					}
+					opaqueCount++;
+					int r = (argb >>> 16) & 0xFF;
+					int g = (argb >>> 8) & 0xFF;
+					int b = argb & 0xFF;
+					assertEquals(255, a, "Non-transparent trim pixel must have alpha 255 at (" + x + "," + y + ") in " + texPath);
+					assertTrue(r == g && g == b && r <= 224 && r % 32 == 0,
+						"Trim pixel (" + x + "," + y + ") RGBA(" + r + "," + g + "," + b + "," + a + ") not in trim_palette.png in " + texPath);
+				}
+			}
+			assertTrue(opaqueCount > 0, "Trim texture must have non-transparent pixels: " + texPath);
+		}
 	}
 
 	private static int[] readPngDimensions(Path pngPath) throws IOException {

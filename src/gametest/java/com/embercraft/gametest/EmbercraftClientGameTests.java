@@ -1,5 +1,6 @@
 package com.embercraft.gametest;
 
+import com.embercraft.EmbercraftMod;
 import com.embercraft.block.ModBlocks;
 import com.embercraft.client.ClientAnimationState;
 import com.embercraft.client.ModModelLayers;
@@ -26,11 +27,17 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -43,6 +50,9 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.armortrim.ArmorTrim;
+import net.minecraft.world.item.armortrim.TrimMaterials;
+import net.minecraft.world.item.armortrim.TrimPattern;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -580,10 +590,21 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 					stand.setYRot(180.0F);
 					stand.yBodyRot = 180.0F;
 					stand.yHeadRot = 180.0F;
-					stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.EMBER_HELMET));
-					stand.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModItems.EMBER_CHESTPLATE));
-					stand.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ModItems.EMBER_LEGGINGS));
-					stand.setItemSlot(EquipmentSlot.FEET, new ItemStack(ModItems.EMBER_BOOTS));
+					var patternHolder = level.registryAccess().registryOrThrow(Registries.TRIM_PATTERN)
+						.getHolderOrThrow(ResourceKey.create(Registries.TRIM_PATTERN, EmbercraftMod.id("ember")));
+					var goldHolder = level.registryAccess().registryOrThrow(Registries.TRIM_MATERIAL)
+						.getHolderOrThrow(TrimMaterials.GOLD);
+					ArmorTrim emberGoldTrim = new ArmorTrim(goldHolder, patternHolder);
+					for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+						ItemStack armor = switch (slot) {
+							case HEAD -> new ItemStack(ModItems.EMBER_HELMET);
+							case CHEST -> new ItemStack(ModItems.EMBER_CHESTPLATE);
+							case LEGS -> new ItemStack(ModItems.EMBER_LEGGINGS);
+							default -> new ItemStack(ModItems.EMBER_BOOTS);
+						};
+						armor.set(DataComponents.TRIM, emberGoldTrim);
+						stand.setItemSlot(slot, armor);
+					}
 					level.addFreshEntity(stand);
 					armorStandEntityId = stand.getId();
 					sp.teleportTo(level, stand.getX() + 1.1, arenaGroundY + 1.1, stand.getZ() - 3.2, 18.0F, 4.0F);
@@ -633,7 +654,20 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 		mc.getEntityModels().bakeLayer(ModModelLayers.PHOENIX);
 		mc.getEntityModels().bakeLayer(ModModelLayers.CINDER_SALAMANDER);
 		mc.getEntityModels().bakeLayer(ModModelLayers.EMBER_SKIFF);
-		LOGGER.info("All 8 custom entity renderers and 5 custom 3D model layers verified cleanly.");
+
+		TextureAtlas trimAtlas = mc.getModelManager().getAtlas(Sheets.ARMOR_TRIMS_SHEET);
+		for (String spritePath : new String[]{
+			"trims/models/armor/ember_gold",
+			"trims/models/armor/ember_diamond_darker",
+			"trims/models/armor/ember_leggings_gold",
+			"trims/models/armor/ember_leggings_diamond_darker"
+		}) {
+			ResourceLocation loc = EmbercraftMod.id(spritePath);
+			TextureAtlasSprite sprite = trimAtlas.getSprite(loc);
+			require(!sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation()),
+				"Missing armor trim atlas sprite: " + loc);
+		}
+		LOGGER.info("All 8 custom entity renderers, 5 custom 3D model layers, and Ember armor trim atlas sprites verified cleanly.");
 	}
 
 	private static void verifyBossAndSentinelModels(Minecraft mc) {
