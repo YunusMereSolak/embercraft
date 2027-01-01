@@ -4,7 +4,10 @@ import com.embercraft.event.EmberArmorHandler;
 import com.embercraft.item.ModItems;
 import com.embercraft.mechanics.CombatSafety;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -13,6 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -57,6 +61,11 @@ public class AshberryBushBlock extends Block {
 	}
 
 	@Override
+	protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+		return !state.canSurvive(level, pos) ? Blocks.AIR.defaultBlockState() : super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+	}
+
+	@Override
 	protected boolean isRandomlyTicking(BlockState state) {
 		return state.getValue(AGE) < 3;
 	}
@@ -80,6 +89,7 @@ public class AshberryBushBlock extends Block {
 			if (!level.isClientSide) {
 				int count = 1 + (age == 3 ? 1 + level.random.nextInt(2) : level.random.nextInt(2));
 				popResource(level, pos, new ItemStack(ModItems.ASHBERRY, count));
+				level.playSound(null, pos, SoundEvents.SWEET_BERRY_BUSH_PICK_BERRIES, SoundSource.BLOCKS, 1.0F, 0.8F + level.random.nextFloat() * 0.4F);
 				level.setBlock(pos, state.setValue(AGE, 1), Block.UPDATE_CLIENTS);
 			}
 			return InteractionResult.sidedSuccess(level.isClientSide);

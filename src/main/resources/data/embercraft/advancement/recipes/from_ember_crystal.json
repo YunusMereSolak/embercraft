@@ -20,7 +20,18 @@
       "embercraft:ember_brazier",
       "embercraft:cinder_apple",
       "embercraft:ember_flask",
-      "embercraft:ember_core"
+      "embercraft:ember_core",
+      "embercraft:sanctum_bricks",
+      "embercraft:chiseled_sanctum_bricks",
+      "embercraft:magma_vent",
+      "embercraft:ember_crucible",
+      "embercraft:scorched_farmland",
+      "embercraft:ashen_glass",
+      "embercraft:ember_lantern",
+      "embercraft:hearthstone_anchor",
+      "embercraft:ember_seal",
+      "embercraft:soul_ember",
+      "embercraft:blazebloom_pollen"
     ]
   }
 }

@@ -1046,7 +1046,7 @@ public class EmbercraftGameTests implements FabricGameTest {
 		helper.succeed();
 	}
 
-	@GameTest(template = EMPTY_STRUCTURE)
+	@GameTest(template = EMPTY_STRUCTURE, batch = "boss_creative_isolation")
 	public void multiplayerBossAbilitiesSpareCreativeAndSpectatorPlayers(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Player creative = helper.makeMockPlayer(GameType.CREATIVE);
@@ -2563,6 +2563,684 @@ public class EmbercraftGameTests implements FabricGameTest {
 		assertTrue(helper, killSkiff.hurt(level.damageSources().genericKill(), Float.MAX_VALUE) && killSkiff.isRemoved(),
 			"/kill (genericKill) must remove Ember Skiff");
 
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void emberSkiffLavaBuoyancyRiderSafetyDismountAndChestValidity(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// Build a 3x3 lava pool at y=2 with solid stone shore at x=5
+		for (int dx = 2; dx <= 4; dx++) {
+			for (int dz = 2; dz <= 4; dz++) {
+				helper.setBlock(new BlockPos(dx, 1, dz), Blocks.STONE.defaultBlockState());
+				helper.setBlock(new BlockPos(dx, 2, dz), Blocks.LAVA.defaultBlockState());
+			}
+		}
+		for (int dz = 2; dz <= 4; dz++) {
+			helper.setBlock(new BlockPos(5, 1, dz), Blocks.STONE.defaultBlockState());
+			helper.setBlock(new BlockPos(5, 2, dz), Blocks.STONE.defaultBlockState());
+		}
+		BlockPos poolCenter = helper.absolutePos(new BlockPos(3, 2, 3));
+		com.embercraft.entity.EmberSkiffEntity skiff = ModEntities.EMBER_SKIFF.create(level);
+		assertTrue(helper, skiff != null, "Skiff failed to create");
+		skiff.setHasChest(true);
+		skiff.moveTo(poolCenter.getX() + 0.5, poolCenter.getY() + 1.0, poolCenter.getZ() + 0.5, 90.0F, 0.0F);
+		level.addFreshEntity(skiff);
+
+		Double surf = skiff.findFluidSurfaceY(net.minecraft.tags.FluidTags.LAVA);
+		assertTrue(helper, surf != null && surf > poolCenter.getY() && surf <= poolCenter.getY() + 1.0,
+			"findFluidSurfaceY must find real top lava surface (got " + surf + ")");
+
+		// Passenger elevation & chest validity
+		Player rider = helper.makeMockPlayer(GameType.SURVIVAL);
+		rider.setPos(skiff.getX(), skiff.getY() + 0.5, skiff.getZ());
+		level.addFreshEntity(rider);
+		assertTrue(helper, skiff.getChestInventory().stillValid(rider), "Chest must be valid when player is nearby");
+		rider.setPos(skiff.getX() + 20.0, skiff.getY(), skiff.getZ());
+		assertTrue(helper, !skiff.getChestInventory().stillValid(rider), "Chest must NOT be valid from 20 blocks away");
+		rider.setPos(skiff.getX(), skiff.getY() + 0.5, skiff.getZ());
+		assertTrue(helper, rider.startRiding(skiff), "Player must mount Ember Skiff");
+		assertTrue(helper, skiff.getControllingPassenger() == rider, "First passenger must be controlling passenger");
+
+		// Passenger lava/fire immunity while riding
+		rider.setHealth(20.0F);
+		rider.hurt(level.damageSources().lava(), 4.0F);
+		assertTrue(helper, rider.getHealth() == 20.0F, "Passenger riding Ember Skiff must not take lava damage");
+
+		// Safe dismount avoids lava when shore exists
+		Vec3 dismount = skiff.getDismountLocationForPassenger(rider);
+		BlockPos dPos = BlockPos.containing(dismount);
+		assertTrue(helper, !level.getFluidState(dPos.below()).is(net.minecraft.tags.FluidTags.LAVA),
+			"Dismount location should avoid lava when shore is adjacent (got " + dPos + ")");
+
+		// Destroyed skiff invalidates chest GUI
+		skiff.discard();
+		assertTrue(helper, !skiff.getChestInventory().stillValid(rider), "Chest must be invalid after skiff is destroyed");
+
+		rider.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void aegisDirectionalParryAndRepairAndEnchanting(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// 1. Repair uses Blazing Ingot only (NOT oak planks!)
+		ItemStack aegisStack = new ItemStack(ModItems.AEGIS_OF_EMBERS);
+		assertTrue(helper, ModItems.AEGIS_OF_EMBERS.isValidRepairItem(aegisStack, new ItemStack(ModItems.BLAZING_INGOT)),
+			"Aegis must repair with Blazing Ingot");
+		assertTrue(helper, !ModItems.AEGIS_OF_EMBERS.isValidRepairItem(aegisStack, new ItemStack(Items.OAK_PLANKS)),
+			"Aegis must NOT repair with wooden planks");
+
+		// 2. Enchantability tags (Unbreaking/Mending on Aegis & Phoenix Mantle)
+		var enchReg = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+		var unbreaking = enchReg.getHolderOrThrow(Enchantments.UNBREAKING).value();
+		assertTrue(helper, unbreaking.canEnchant(aegisStack), "Aegis must accept Unbreaking");
+		assertTrue(helper, unbreaking.canEnchant(new ItemStack(ModItems.PHOENIX_MANTLE)), "Phoenix Mantle must accept Unbreaking");
+
+		// 3. Directional blocking checks (front vs back, cactus, lava, 0-dmg, piercing arrow)
+		Player defender = helper.makeMockPlayer(GameType.SURVIVAL);
+		Vec3 defPos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 2, 3)));
+		defender.setPos(defPos.x, defPos.y, defPos.z);
+		defender.setYRot(0.0F);
+		defender.setYHeadRot(0.0F);
+		level.addFreshEntity(defender);
+
+		Zombie frontZombie = helper.spawn(EntityType.ZOMBIE, new BlockPos(3, 2, 6));
+		Zombie backZombie = helper.spawn(EntityType.ZOMBIE, new BlockPos(3, 2, 0));
+		frontZombie.setNoAi(true);
+		backZombie.setNoAi(true);
+		ItemStack piercingCrossbow = new ItemStack(Items.CROSSBOW);
+		piercingCrossbow.enchant(enchReg.getHolderOrThrow(Enchantments.PIERCING), 1);
+		Arrow piercingArrow = new Arrow(level, frontZombie, new ItemStack(Items.ARROW), piercingCrossbow);
+		piercingArrow.setPos(defPos.x, defPos.y + 1.0, defPos.z + 3.0);
+		level.addFreshEntity(piercingArrow);
+		assertTrue(helper, piercingArrow.getPierceLevel() > 0,
+			"Piercing crossbow arrow must have pierceLevel > 0");
+		try {
+			assertTrue(helper, !com.embercraft.event.AegisOfEmbersHandler.canAegisBlock(defender, level.damageSources().cactus(), 5.0F),
+				"Aegis must NOT parry cactus damage");
+			assertTrue(helper, !com.embercraft.event.AegisOfEmbersHandler.canAegisBlock(defender, level.damageSources().lava(), 5.0F),
+				"Aegis must NOT parry lava damage");
+			assertTrue(helper, !com.embercraft.event.AegisOfEmbersHandler.canAegisBlock(defender, level.damageSources().mobAttack(frontZombie), 0.0F),
+				"Aegis must NOT parry 0-damage hits");
+			assertTrue(helper, com.embercraft.event.AegisOfEmbersHandler.canAegisBlock(defender, level.damageSources().mobAttack(frontZombie), 5.0F),
+				"Aegis MUST parry frontal melee attack");
+			assertTrue(helper, !com.embercraft.event.AegisOfEmbersHandler.canAegisBlock(defender, level.damageSources().mobAttack(backZombie), 5.0F),
+				"Aegis must NOT parry attack from behind");
+			assertTrue(helper, !com.embercraft.event.AegisOfEmbersHandler.canAegisBlock(defender, level.damageSources().arrow(piercingArrow, frontZombie), 5.0F),
+				"Aegis must NOT parry piercing arrow");
+		} finally {
+			piercingArrow.discard();
+			frontZombie.discard();
+			backZombie.discard();
+			defender.discard();
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void soulfireContinuousRefreshStillDealsDamageAndStaffFireballRespectsSoulfire(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		net.minecraft.world.entity.monster.Blaze blaze = helper.spawn(EntityType.BLAZE, new BlockPos(3, 2, 3));
+		blaze.setNoAi(true);
+		blaze.setHealth(blaze.getMaxHealth());
+		float startHp = blaze.getHealth();
+		Player attacker = helper.makeMockPlayer(GameType.SURVIVAL);
+		attacker.setPos(blaze.getX() - 2.0, blaze.getY(), blaze.getZ());
+		level.addFreshEntity(attacker);
+
+		// Simulate continuous Inferno Blade refreshes every 8 ticks (faster than 15-tick interval!)
+		com.embercraft.event.SoulfireHandler.applySoulBurn(level, blaze, attacker);
+		for (int i = 0; i < 20; i++) {
+			if (i == 6 || i == 12) {
+				com.embercraft.event.SoulfireHandler.applySoulBurn(level, blaze, attacker);
+			}
+			com.embercraft.event.SoulfireHandler.tickBurnForServer(level.getServer());
+		}
+		assertTrue(helper, blaze.getHealth() < startHp,
+			"Soul Burn must still tick damage even when refreshed every 6 ticks! (start=" + startHp + ", now=" + blaze.getHealth() + ")");
+
+		// Staff soulfire fireball spawns cleanly
+		var fb = com.embercraft.item.EmberStaffItem.castFireball(level, attacker, true);
+		assertTrue(helper, fb != null && fb.isAlive(), "Soulfire Ember Staff must spawn a custom fireball");
+		fb.discard();
+		attacker.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void salamanderBreedingAndPersistentShoulderNbt(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+		Vec3 pos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 2, 3)));
+		owner.setPos(pos.x, pos.y, pos.z);
+		level.addFreshEntity(owner);
+
+		com.embercraft.entity.CinderSalamanderEntity parent = ModEntities.CINDER_SALAMANDER.create(level);
+		assertTrue(helper, parent != null, "Salamander failed to create");
+		parent.tame(owner);
+		parent.setCustomName(net.minecraft.network.chat.Component.literal("Sparky"));
+		parent.setHealth(9.0F);
+		parent.moveTo(pos.x, pos.y, pos.z, 0.0F, 0.0F);
+		level.addFreshEntity(parent);
+
+		// Bred baby inherits tamed ownership
+		var baby = (com.embercraft.entity.CinderSalamanderEntity) parent.getBreedOffspring(level, parent);
+		assertTrue(helper, baby != null && baby.isTame() && owner.getUUID().equals(baby.getOwnerUUID()),
+			"Bred baby Cinder Salamander must inherit tamed owner");
+
+		// Persistent shoulder data preserves custom name & HP
+		var shoulderData = com.embercraft.world.SalamanderShoulderData.get(level.getServer());
+		net.minecraft.nbt.CompoundTag nbt = new net.minecraft.nbt.CompoundTag();
+		parent.saveWithoutId(nbt);
+		nbt.remove("UUID");
+		shoulderData.putPerched(owner.getUUID(), nbt);
+		assertTrue(helper, shoulderData.hasPerched(owner.getUUID()), "Shoulder data must record perched salamander");
+		net.minecraft.nbt.CompoundTag loaded = shoulderData.removePerched(owner.getUUID());
+		assertTrue(helper, loaded != null, "Shoulder data must return saved NBT");
+		com.embercraft.entity.CinderSalamanderEntity restored = ModEntities.CINDER_SALAMANDER.create(level);
+		assertTrue(helper, restored != null, "Restored salamander failed to create");
+		restored.load(loaded);
+		assertTrue(helper, restored.hasCustomName() && "Sparky".equals(restored.getCustomName().getString()),
+			"Restored shoulder salamander must preserve CustomName");
+		assertTrue(helper, Math.abs(restored.getHealth() - 9.0F) < 0.01F,
+			"Restored shoulder salamander must preserve HP (got " + restored.getHealth() + ")");
+
+		owner.discard();
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void hearthstoneSafeTeleportAndGhostLinkPrevention(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		var data = com.embercraft.world.HearthstoneNetworkData.get(level.getServer());
+		var a = net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(new BlockPos(1, 2, 1)));
+		var b = net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(new BlockPos(5, 2, 1)));
+		var c = net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(new BlockPos(5, 2, 5)));
+
+		// Re-linking B from ch1 to ch2 removes B from ch1; adding C evicts A from ch2
+		data.registerAnchor("test_ch1", a);
+		data.registerAnchor("test_ch1", b);
+		assertTrue(helper, b.equals(data.findPairedAnchor("test_ch1", a)), "ch1 should pair a <-> b");
+		data.registerAnchor("test_ch2", b);
+		assertTrue(helper, data.findPairedAnchor("test_ch1", a) == null,
+			"Re-linking b to ch2 must remove b from ch1 (no ghost link!)");
+		data.registerAnchor("test_ch2", a);
+		data.registerAnchor("test_ch2", c);
+		assertTrue(helper, data.findPairedAnchor("test_ch2", b) == null,
+			"Evicted anchor b must NOT one-way teleport in ch2");
+		data.removeAnchor(a);
+		data.removeAnchor(b);
+		data.removeAnchor(c);
+
+		// Safe teleport destination avoids solid ceiling above anchor & lava
+		BlockPos anchorRel = new BlockPos(3, 2, 3);
+		BlockPos anchorAbs = helper.absolutePos(anchorRel);
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				helper.setBlock(anchorRel.offset(dx, 0, dz), Blocks.STONE.defaultBlockState());
+			}
+		}
+		helper.setBlock(anchorRel, ModBlocks.HEARTHSTONE_ANCHOR.defaultBlockState());
+		helper.setBlock(anchorRel.above(), Blocks.OBSIDIAN.defaultBlockState());
+		helper.setBlock(anchorRel.above(2), Blocks.OBSIDIAN.defaultBlockState());
+		BlockPos safe = com.embercraft.event.HearthstoneChannelHandler.findSafeTeleportPos(level, anchorAbs);
+		assertTrue(helper, safe != null && !safe.equals(anchorAbs.above()),
+			"findSafeTeleportPos must relocate away from obstructed obsidian above anchor (got " + safe + ")");
+
+		// Completely encased anchor returns null (abort instead of suffocating!)
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				for (int dy = 0; dy <= 2; dy++) {
+					if (dx == 0 && dz == 0 && dy == 0) continue;
+					helper.setBlock(anchorRel.offset(dx, dy, dz), Blocks.OBSIDIAN.defaultBlockState());
+				}
+			}
+		}
+		assertTrue(helper, com.embercraft.event.HearthstoneChannelHandler.findSafeTeleportPos(level, anchorAbs) == null,
+			"Completely encased anchor must return null to prevent suffocation");
+
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void magmaVentCeilingCapAndCrucibleCatalystExtraction(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos ventRel = new BlockPos(3, 2, 3);
+		BlockPos ventAbs = helper.absolutePos(ventRel);
+		helper.setBlock(ventRel, ModBlocks.MAGMA_VENT.defaultBlockState());
+		helper.setBlock(ventRel.above(1), Blocks.STONE.defaultBlockState());
+
+		// Zombie standing on top of solid stone ceiling must NOT be lifted or burned through ceiling
+		Zombie onRoof = helper.spawn(EntityType.ZOMBIE, ventRel.above(2));
+		onRoof.setNoAi(true);
+		onRoof.clearFire();
+		com.embercraft.block.MagmaVentBlock.erupt(level, ventAbs);
+		assertTrue(helper, !onRoof.isOnFire() && onRoof.getDeltaMovement().y < 0.5,
+			"Magma Vent eruption must stop at solid ceiling and NOT burn/lift entities above it");
+
+		// Ember Crucible catalyst slot extraction works via useWithoutItem
+		BlockPos crucRel = new BlockPos(5, 2, 3);
+		BlockPos crucAbs = helper.absolutePos(crucRel);
+		helper.setBlock(crucRel, ModBlocks.EMBER_CRUCIBLE.defaultBlockState());
+		var be = (com.embercraft.block.EmberCrucibleBlockEntity) level.getBlockEntity(crucAbs);
+		assertTrue(helper, be != null, "EmberCrucibleBlockEntity missing");
+		be.setItem(com.embercraft.block.EmberCrucibleBlockEntity.SLOT_CATALYST, new ItemStack(ModItems.EMBER_CRYSTAL, 2));
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		level.getBlockState(crucAbs).useWithoutItem(level, player,
+			new BlockHitResult(Vec3.atCenterOf(crucAbs), Direction.UP, crucAbs, false));
+		assertTrue(helper, be.getItem(com.embercraft.block.EmberCrucibleBlockEntity.SLOT_CATALYST).isEmpty(),
+			"useWithoutItem must extract trapped catalyst crystal from Ember Crucible");
+		assertTrue(helper, player.getInventory().countItem(ModItems.EMBER_CRYSTAL) == 2,
+			"Extracted crystals must return to player inventory");
+
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void sentinelWaterSensitivityFirebornInfiniteAndOfflinePetProtection(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// 1. Cinder Sentinel sensitive to Splash Water Bottles
+		CinderSentinelEntity sent = ModEntities.CINDER_SENTINEL.create(level);
+		assertTrue(helper, sent != null && sent.isSensitiveToWater(),
+			"Cinder Sentinel must override isSensitiveToWater() = true");
+
+		// 2. Fireborn infinite duration ticks cleanly
+		assertTrue(helper, com.embercraft.effect.ModEffects.FIREBORN.value().shouldApplyEffectTickThisTick(
+			MobEffectInstance.INFINITE_DURATION, 0),
+			"Fireborn effect must tick even when duration is INFINITE_DURATION (-1)");
+
+		// 3. LONG_FIRE_RESISTANCE + EMBER_CRYSTAL brews LONG_FIREBORN_POTION
+		var brewing = level.potionBrewing();
+		ItemStack longFireRes = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, Potions.LONG_FIRE_RESISTANCE);
+		assertTrue(helper, brewing.hasMix(longFireRes, new ItemStack(ModItems.EMBER_CRYSTAL)),
+			"LONG_FIRE_RESISTANCE + EMBER_CRYSTAL must brew LONG_FIREBORN_POTION");
+
+		// 4. Offline player's tamed pet protected when PvP=false
+		var server = level.getServer();
+		boolean origPvp = server.isPvpAllowed();
+		server.setPvpAllowed(false);
+		Player attacker = helper.makeMockPlayer(GameType.SURVIVAL);
+		try {
+			Wolf offlinePet = helper.spawn(EntityType.WOLF, new BlockPos(3, 2, 3));
+			offlinePet.setOwnerUUID(java.util.UUID.randomUUID()); // offline owner
+			offlinePet.setTame(true, false);
+			assertTrue(helper, !CombatSafety.canHarmTarget(attacker, offlinePet),
+				"CombatSafety must protect offline player's tamed pet when PvP is disabled");
+			assertTrue(helper, !CombatSafety.canHarmOwnedTarget(level, attacker.getUUID(), null, offlinePet),
+				"canHarmOwnedTarget must protect offline player's tamed pet when PvP is disabled");
+		} finally {
+			server.setPvpAllowed(origPvp);
+		}
+
+		// 5. Nether villager maps resolve cleanly to Overworld (not Nether bedrock!)
+		ItemStack netherSanctumMap = ModVillagers.createAshenSanctumMap(server.overworld(), BlockPos.ZERO);
+		ItemStack netherPhoenixMap = ModVillagers.createPhoenixNestHintMap(server.overworld(), BlockPos.ZERO);
+		assertTrue(helper, !netherSanctumMap.isEmpty() && !netherPhoenixMap.isEmpty(),
+			"Explorer maps must generate cleanly with biome previews");
+
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void soulfireSmithingPreservesEnchantmentsAndEmberBowPreservesTippedArrows(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		var recipeManager = level.getRecipeManager();
+		var registries = level.registryAccess();
+		var enchReg = registries.registryOrThrow(Registries.ENCHANTMENT);
+
+		// 1. Soulfire smithing recipes use Ember Crystal as addition and preserve enchantments
+		ItemStack soulEmber = new ItemStack(ModItems.SOUL_EMBER);
+		ItemStack crystal = new ItemStack(ModItems.EMBER_CRYSTAL);
+
+		ItemStack blade = new ItemStack(ModItems.INFERNO_BLADE);
+		var sharpHolder = enchReg.getHolderOrThrow(Enchantments.SHARPNESS);
+		blade.enchant(sharpHolder, 3);
+		SmithingRecipeInput bladeIn = new SmithingRecipeInput(soulEmber.copy(), blade, crystal.copy());
+		var bladeRecipe = recipeManager.getRecipeFor(RecipeType.SMITHING, bladeIn, level);
+		assertTrue(helper, bladeRecipe.isPresent(), "Inferno Blade soulfire smithing recipe must match Soul Ember + Ember Crystal");
+		ItemStack bladeOut = bladeRecipe.get().value().assemble(bladeIn, registries);
+		assertTrue(helper, com.embercraft.event.SoulfireHandler.isSoulfireInfused(bladeOut),
+			"Resulting Inferno Blade must be soulfire infused");
+		assertTrue(helper, net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(sharpHolder, bladeOut) == 3,
+			"Soulfire smithing must preserve Sharpness III on Inferno Blade");
+
+		// Negative check: 2nd Soul Ember as addition must NOT match
+		SmithingRecipeInput badBladeIn = new SmithingRecipeInput(soulEmber.copy(), new ItemStack(ModItems.INFERNO_BLADE), soulEmber.copy());
+		assertTrue(helper, recipeManager.getRecipeFor(RecipeType.SMITHING, badBladeIn, level).isEmpty(),
+			"Soulfire smithing must reject 2nd Soul Ember as addition");
+
+		ItemStack bow = new ItemStack(ModItems.EMBER_BOW);
+		var powerHolder = enchReg.getHolderOrThrow(Enchantments.POWER);
+		bow.enchant(powerHolder, 4);
+		SmithingRecipeInput bowIn = new SmithingRecipeInput(soulEmber.copy(), bow, crystal.copy());
+		var bowRecipe = recipeManager.getRecipeFor(RecipeType.SMITHING, bowIn, level);
+		assertTrue(helper, bowRecipe.isPresent(), "Ember Bow soulfire smithing recipe must match");
+		ItemStack bowOut = bowRecipe.get().value().assemble(bowIn, registries);
+		assertTrue(helper, com.embercraft.event.SoulfireHandler.isSoulfireInfused(bowOut)
+				&& net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(powerHolder, bowOut) == 4,
+			"Soulfire smithing must infuse Ember Bow and preserve Power IV");
+
+		SmithingRecipeInput staffIn = new SmithingRecipeInput(soulEmber.copy(), new ItemStack(ModItems.EMBER_STAFF), crystal.copy());
+		var staffRecipe = recipeManager.getRecipeFor(RecipeType.SMITHING, staffIn, level);
+		assertTrue(helper, staffRecipe.isPresent()
+				&& com.embercraft.event.SoulfireHandler.isSoulfireInfused(staffRecipe.get().value().assemble(staffIn, registries)),
+			"Ember Staff soulfire smithing recipe must match and infuse");
+
+		// 2. Ember Bow preserves Tipped & Spectral Arrows while converting plain Arrows to EmberArrowEntity
+		Player archer = helper.makeMockPlayer(GameType.SURVIVAL);
+		Vec3 aPos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 2, 3)));
+		archer.setPos(aPos.x, aPos.y, aPos.z);
+		archer.setYRot(0.0F);
+		archer.setXRot(0.0F);
+		level.addFreshEntity(archer);
+		ItemStack useBow = new ItemStack(ModItems.EMBER_BOW);
+		archer.setItemInHand(InteractionHand.MAIN_HAND, useBow);
+		AABB arrowBox = new AABB(archer.blockPosition()).inflate(8.0);
+		int fullDrawTimeLeft = useBow.getUseDuration(archer) - 25;
+		try {
+			// Tipped arrow (Poison)
+			ItemStack poisonTipped = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.TIPPED_ARROW, Potions.POISON);
+			poisonTipped.setCount(2);
+			archer.setItemInHand(InteractionHand.OFF_HAND, poisonTipped);
+			ModItems.EMBER_BOW.releaseUsing(useBow, level, archer, fullDrawTimeLeft);
+			List<net.minecraft.world.entity.projectile.AbstractArrow> tippedShots =
+				level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, arrowBox);
+			assertTrue(helper, tippedShots.size() == 1 && tippedShots.get(0) instanceof Arrow,
+				"Ember Bow must preserve Tipped Arrow as vanilla Arrow (not EmberArrowEntity)");
+			assertTrue(helper, level.getEntitiesOfClass(EmberArrowEntity.class, arrowBox).isEmpty(),
+				"Tipped Arrow shot must NOT spawn an EmberArrowEntity");
+			Arrow shotTipped = (Arrow) tippedShots.get(0);
+			var contents = shotTipped.getPickupItemStackOrigin().get(DataComponents.POTION_CONTENTS);
+			assertTrue(helper, contents != null && contents.potion().isPresent() && contents.potion().get().equals(Potions.POISON),
+				"Shot Tipped Arrow must retain Poison potion contents");
+			assertTrue(helper, shotTipped.isOnFire(), "Shot Tipped Arrow must be ignited by Ember Bow");
+			shotTipped.discard();
+
+			// Spectral arrow
+			archer.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SPECTRAL_ARROW, 2));
+			ModItems.EMBER_BOW.releaseUsing(useBow, level, archer, fullDrawTimeLeft);
+			List<net.minecraft.world.entity.projectile.SpectralArrow> spectralShots =
+				level.getEntitiesOfClass(net.minecraft.world.entity.projectile.SpectralArrow.class, arrowBox);
+			assertTrue(helper, spectralShots.size() == 1 && spectralShots.get(0).isOnFire(),
+				"Ember Bow must preserve Spectral Arrow and ignite it");
+			spectralShots.forEach(net.minecraft.world.entity.Entity::discard);
+
+			// Plain arrow -> EmberArrowEntity
+			archer.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW, 2));
+			ModItems.EMBER_BOW.releaseUsing(useBow, level, archer, fullDrawTimeLeft);
+			List<EmberArrowEntity> emberShots = level.getEntitiesOfClass(EmberArrowEntity.class, arrowBox);
+			assertTrue(helper, emberShots.size() == 1 && emberShots.get(0).isOnFire(),
+				"Ember Bow must convert plain Arrow into ignited EmberArrowEntity");
+			emberShots.forEach(net.minecraft.world.entity.Entity::discard);
+		} finally {
+			archer.discard();
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void ashenSanctumContainmentMagmaVentScheduleAndBrazierReplaceUnlock(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos center = helper.absolutePos(new BlockPos(4, 2, 4));
+		com.embercraft.world.AshenSanctumFeature.buildSanctum(level, center);
+
+		// 1. Both Magma Vents have scheduled ticks and both lava pads are fully encased in Sanctum Bricks
+		for (int zOff : new int[]{-3, 3}) {
+			BlockPos ventPos = center.offset(0, 0, zOff);
+			assertTrue(helper, level.getBlockTicks().hasScheduledTick(ventPos, ModBlocks.MAGMA_VENT),
+				"Ashen Sanctum Magma Vent at " + ventPos + " must have a scheduled tick");
+			BlockPos lavaPos = center.offset(0, -1, zOff);
+			assertTrue(helper, level.getBlockState(lavaPos).is(Blocks.LAVA),
+				"Lava pad must exist directly beneath Sanctum Magma Vent");
+			for (BlockPos casing : new BlockPos[]{
+				lavaPos.below(), lavaPos.north(), lavaPos.south(), lavaPos.east(), lavaPos.west()
+			}) {
+				assertTrue(helper, level.getBlockState(casing).is(ModBlocks.SANCTUM_BRICKS),
+					"Sanctum lava casing at " + casing + " must be SANCTUM_BRICKS to prevent leaks");
+			}
+		}
+
+		// 2. Placing the 4th brazier already LIT triggers setPlacedBy -> unlocks vault seal immediately
+		assertTrue(helper, level.getBlockState(center.above(2)).is(ModBlocks.CHISELED_SANCTUM_BRICKS),
+			"Vault seal must start closed");
+		level.setBlock(center.offset(-2, 1, -2), ModBlocks.EMBER_BRAZIER.defaultBlockState().setValue(EmberBrazierBlock.LIT, true), Block.UPDATE_ALL);
+		level.setBlock(center.offset(2, 1, -2), ModBlocks.EMBER_BRAZIER.defaultBlockState().setValue(EmberBrazierBlock.LIT, true), Block.UPDATE_ALL);
+		level.setBlock(center.offset(-2, 1, 2), ModBlocks.EMBER_BRAZIER.defaultBlockState().setValue(EmberBrazierBlock.LIT, true), Block.UPDATE_ALL);
+		BlockPos fourth = center.offset(2, 1, 2);
+		BlockState litState = ModBlocks.EMBER_BRAZIER.defaultBlockState().setValue(EmberBrazierBlock.LIT, true);
+		level.setBlock(fourth, litState, Block.UPDATE_ALL);
+		ModBlocks.EMBER_BRAZIER.setPlacedBy(level, fourth, litState, null, new ItemStack(ModBlocks.EMBER_BRAZIER));
+		assertTrue(helper, level.getBlockState(center.above(2)).isAir(),
+			"Placing the 4th lit brazier (setPlacedBy) must unlock the Sanctum vault seal");
+
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void moltenVeinNoStoneDupePhoenixMantleNoFreeFallAndFlaskDisconnectSafety(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		var server = level.getServer();
+		var enchReg = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+
+		// 1. Molten Vein 3 on Stone must NEVER dupe (20 breaks -> exactly 20 Stone)
+		Player miner = helper.makeMockPlayer(GameType.SURVIVAL);
+		ItemStack pick = new ItemStack(ModItems.EMBER_PICKAXE);
+		pick.enchant(enchReg.getHolderOrThrow(ModEnchantments.MOLTEN_VEIN), 3);
+		miner.setItemInHand(InteractionHand.MAIN_HAND, pick);
+		BlockPos mineRel = new BlockPos(2, 2, 2);
+		BlockPos mineAbs = helper.absolutePos(mineRel);
+		AABB dropBox = new AABB(mineAbs).inflate(2.0);
+		int stoneDropped = 0;
+		try {
+			for (int i = 0; i < 20; i++) {
+				level.setBlock(mineRel.equals(mineAbs) ? mineRel : mineAbs, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+				boolean allow = PlayerBlockBreakEvents.BEFORE.invoker()
+					.beforeBlockBreak(level, miner, mineAbs, level.getBlockState(mineAbs), null);
+				assertTrue(helper, !allow, "Ember Pickaxe auto-smelt should handle Stone break");
+				for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, dropBox)) {
+					if (item.getItem().is(Items.STONE)) {
+						stoneDropped += item.getItem().getCount();
+					}
+					item.discard();
+				}
+			}
+			assertTrue(helper, stoneDropped == 20,
+				"Molten Vein III must NOT duplicate Stone (expected 20, got " + stoneDropped + ")");
+
+			// Sanity: Iron Ore still auto-smelts to Iron Ingot
+			level.setBlock(mineAbs, Blocks.IRON_ORE.defaultBlockState(), Block.UPDATE_ALL);
+			boolean allowOre = PlayerBlockBreakEvents.BEFORE.invoker()
+				.beforeBlockBreak(level, miner, mineAbs, level.getBlockState(mineAbs), null);
+			assertTrue(helper, !allowOre, "Ember Pickaxe must auto-smelt Iron Ore");
+			int ironIngots = 0;
+			for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, dropBox)) {
+				if (item.getItem().is(Items.IRON_INGOT)) {
+					ironIngots += item.getItem().getCount();
+				}
+				item.discard();
+			}
+			assertTrue(helper, ironIngots >= 1, "Auto-smelted Iron Ore must drop at least 1 Iron Ingot");
+
+			// 2. Phoenix Mantle: sneaking while NOT gliding grants NO fall-damage immunity
+			miner.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModItems.PHOENIX_MANTLE));
+			miner.setShiftKeyDown(true);
+			assertTrue(helper, !miner.isFallFlying(), "Test player must not be fall flying");
+			assertTrue(helper, !com.embercraft.event.PhoenixMantleHandler.hasActiveSafeLandingGrace(miner.getUUID(), level.getGameTime()),
+				"Sneaking without gliding must NOT arm Phoenix Mantle safe-landing grace");
+			assertTrue(helper, ServerLivingEntityEvents.ALLOW_DAMAGE.invoker()
+					.allowDamage(miner, level.damageSources().fall(), 10.0F),
+				"Sneaking with Phoenix Mantle while not gliding must NOT negate fall damage");
+
+			// Thermal detection respects lit vs unlit campfires and active vs inactive magma vents
+			BlockPos heatAbs = helper.absolutePos(new BlockPos(4, 2, 2));
+			level.setBlock(heatAbs, Blocks.CAMPFIRE.defaultBlockState().setValue(net.minecraft.world.level.block.CampfireBlock.LIT, true), Block.UPDATE_ALL);
+			assertTrue(helper, com.embercraft.event.PhoenixMantleHandler.hasThermalBelow(level, heatAbs.above(4)),
+				"Phoenix Mantle must detect lit Campfire below");
+			level.setBlock(heatAbs, Blocks.CAMPFIRE.defaultBlockState().setValue(net.minecraft.world.level.block.CampfireBlock.LIT, false), Block.UPDATE_ALL);
+			assertTrue(helper, !com.embercraft.event.PhoenixMantleHandler.hasThermalBelow(level, heatAbs.above(4)),
+				"Phoenix Mantle must NOT detect unlit Campfire below");
+			level.setBlock(heatAbs, ModBlocks.MAGMA_VENT.defaultBlockState().setValue(com.embercraft.block.MagmaVentBlock.ACTIVE, true), Block.UPDATE_ALL);
+			assertTrue(helper, com.embercraft.event.PhoenixMantleHandler.hasThermalBelow(level, heatAbs.above(4)),
+				"Phoenix Mantle must detect active Magma Vent below");
+			level.setBlock(heatAbs, ModBlocks.MAGMA_VENT.defaultBlockState().setValue(com.embercraft.block.MagmaVentBlock.ACTIVE, false), Block.UPDATE_ALL);
+			assertTrue(helper, !com.embercraft.event.PhoenixMantleHandler.hasThermalBelow(level, heatAbs.above(4)),
+				"Phoenix Mantle must NOT detect inactive Magma Vent below");
+		} finally {
+			miner.discard();
+		}
+
+		// 3. Ember Flask NBT preserves ShooterUuid across simulated disconnect -> spawned pool respects PvP=false
+		boolean origPvp = server.isPvpAllowed();
+		server.setPvpAllowed(false);
+		Player thrower = helper.makeMockPlayer(GameType.SURVIVAL);
+		Player bystander = helper.makeMockPlayer(GameType.SURVIVAL);
+		Wolf pet = helper.spawn(EntityType.WOLF, new BlockPos(5, 2, 5));
+		try {
+			BlockPos floorAbs = helper.absolutePos(new BlockPos(5, 1, 5));
+			level.setBlock(floorAbs, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+			Vec3 impactCenter = new Vec3(floorAbs.getX() + 0.5, floorAbs.getY() + 1.0, floorAbs.getZ() + 0.5);
+
+			bystander.setPos(impactCenter.x, impactCenter.y, impactCenter.z);
+			bystander.setHealth(20.0F);
+			bystander.clearFire();
+			level.addFreshEntity(bystander);
+			pet.setOwnerUUID(java.util.UUID.randomUUID()); // offline player's pet
+			pet.setTame(true, false);
+			pet.setHealth(pet.getMaxHealth());
+			pet.clearFire();
+			pet.setPos(impactCenter.x, impactCenter.y, impactCenter.z);
+
+			com.embercraft.entity.EmberFlaskEntity origFlask = new com.embercraft.entity.EmberFlaskEntity(level, thrower);
+			CompoundTag flaskTag = new CompoundTag();
+			origFlask.addAdditionalSaveData(flaskTag);
+			assertTrue(helper, flaskTag.hasUUID("ShooterUuid") && flaskTag.getUUID("ShooterUuid").equals(thrower.getUUID()),
+				"EmberFlaskEntity must save ShooterUuid in NBT");
+
+			com.embercraft.entity.EmberFlaskEntity reloadedFlask = ModEntities.EMBER_FLASK.create(level);
+			assertTrue(helper, reloadedFlask != null, "Reloaded EmberFlaskEntity failed to create");
+			reloadedFlask.readAdditionalSaveData(flaskTag);
+			reloadedFlask.setPos(impactCenter.x, impactCenter.y + 0.25, impactCenter.z);
+			reloadedFlask.setDeltaMovement(0.0, -0.6, 0.0);
+			level.addFreshEntity(reloadedFlask);
+			for (int i = 0; i < 6 && reloadedFlask.isAlive(); i++) {
+				reloadedFlask.tick();
+			}
+			List<EmberPoolEntity> pools = level.getEntitiesOfClass(EmberPoolEntity.class, new AABB(floorAbs).inflate(2.0));
+			assertTrue(helper, !pools.isEmpty(), "Reloaded EmberFlaskEntity must spawn EmberPoolEntity on floor impact");
+			EmberPoolEntity pool = pools.get(0);
+			assertTrue(helper, Math.abs(pool.getY() - (floorAbs.getY() + 1.02)) < 0.25,
+				"EmberPoolEntity must snap cleanly to the floor surface (got y=" + pool.getY() + ")");
+			for (int i = 0; i < 12; i++) {
+				pool.tick();
+			}
+			assertTrue(helper, bystander.getHealth() == 20.0F && !bystander.isOnFire(),
+				"EmberPoolEntity from disconnected thrower must spare Survival players when PvP=false");
+			assertTrue(helper, pet.getHealth() == pet.getMaxHealth() && !pet.isOnFire(),
+				"EmberPoolEntity from disconnected thrower must spare offline players' tamed pets when PvP=false");
+			pool.discard();
+		} finally {
+			server.setPvpAllowed(origPvp);
+			pet.discard();
+			bystander.discard();
+			thrower.discard();
+		}
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE, batch = "phoenix_mp_no_bounce")
+	public void phoenixMultiplayerEngagementRadiusAndNoBouncePerchLoop(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos baseAbs = helper.absolutePos(new BlockPos(3, 2, 3));
+		Vec3 base = Vec3.atBottomCenterOf(baseAbs);
+
+		Player pNear = helper.makeMockPlayer(GameType.SURVIVAL);
+		Player pFarOut = helper.makeMockPlayer(GameType.SURVIVAL);
+		PhoenixEntity phoenix = ModEntities.PHOENIX.create(level);
+		assertTrue(helper, phoenix != null, "Phoenix creation failed");
+		try {
+			// 1. 192-block multiplayer engagement radius: chooses nearby exposed player, ignores >192-block player
+			phoenix.moveTo(base.x, base.y + 8.0, base.z, 0.0F, 0.0F);
+			level.addFreshEntity(phoenix);
+			pNear.setPos(base.x + 3.0, base.y, base.z);
+			pFarOut.setPos(base.x + 220.0, base.y, base.z);
+			level.addFreshEntity(pNear);
+			level.addFreshEntity(pFarOut);
+
+			phoenix.aiStep();
+			assertTrue(helper, phoenix.getTarget() == pNear,
+				"Phoenix must target nearby exposed player over distant >192-block player");
+
+			pNear.discard();
+			phoenix.setTarget(null);
+			phoenix.aiStep();
+			assertTrue(helper, phoenix.getTarget() != pFarOut,
+				"Phoenix must NOT abandon its region to chase a player >192 blocks away");
+
+			// 2. No-bounce perch loop: when sole preferred natural perch (tree canopy) is within 12 blocks XZ
+			// of the enclosed player, Phoenix must remain perched without bouncing off in an infinite loop
+			pFarOut.discard();
+			phoenix.discard();
+			BlockPos shelterRel = new BlockPos(3, 2, 3);
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					helper.setBlock(shelterRel.offset(dx, 3, dz), Blocks.STONE.defaultBlockState());
+					if (Math.abs(dx) == 1 || Math.abs(dz) == 1) {
+						helper.setBlock(shelterRel.offset(dx, 0, dz), Blocks.STONE.defaultBlockState());
+						helper.setBlock(shelterRel.offset(dx, 1, dz), Blocks.STONE.defaultBlockState());
+						helper.setBlock(shelterRel.offset(dx, 2, dz), Blocks.STONE.defaultBlockState());
+					}
+				}
+			}
+			// Tree canopy 3 blocks east of shelter (< 12 blocks XZ, ample headroom below structure ceiling)
+			// triggers perchUsedCloseFallback = true
+			BlockPos treeRel = new BlockPos(6, 2, 3);
+			helper.setBlock(treeRel, Blocks.OAK_LOG.defaultBlockState());
+			helper.setBlock(treeRel.above(), Blocks.OAK_LEAVES.defaultBlockState());
+			PhoenixEntity perchPhoenix = ModEntities.PHOENIX.create(level);
+			assertTrue(helper, perchPhoenix != null, "Perch Phoenix creation failed");
+			Player sheltered = helper.makeMockPlayer(GameType.SURVIVAL);
+			try {
+				sheltered.setPos(base.x, base.y, base.z);
+				level.addFreshEntity(sheltered);
+				assertTrue(helper, PhoenixEntity.isPlayerEnclosed(level, sheltered),
+					"Sheltered test player must be detected as enclosed");
+				// Spawn below EMPTY_STRUCTURE's invisible barrier ceiling (y = -51) so line of flight to tree perch is open
+				perchPhoenix.moveTo(base.x, base.y + 4.0, base.z, 0.0F, 0.0F);
+				level.addFreshEntity(perchPhoenix);
+				for (int i = 0; i < 160 && !perchPhoenix.isSafePerched(); i++) {
+					perchPhoenix.aiStep();
+				}
+				assertTrue(helper, perchPhoenix.isSafePerched(),
+					"Phoenix must arrive at its natural tree perch above the shelter (state="
+						+ perchPhoenix.getAttackState() + ", pos=" + perchPhoenix.position()
+						+ ", target=" + perchPhoenix.getPerchTarget() + ")");
+				double dxPerch = perchPhoenix.getX() - sheltered.getX();
+				double dzPerch = perchPhoenix.getZ() - sheltered.getZ();
+				assertTrue(helper, dxPerch * dxPerch + dzPerch * dzPerch < 144.0,
+					"Test must exercise close fallback perch (< 12 blocks XZ from enclosed player)"
+						+ " (phoenix=" + perchPhoenix.position()
+						+ ", sheltered=" + sheltered.position()
+						+ ", distXZ=" + Math.sqrt(dxPerch * dxPerch + dzPerch * dzPerch)
+						+ ", belowPhoenix=" + level.getBlockState(BlockPos.containing(perchPhoenix.getX(), perchPhoenix.getY() - 0.15, perchPhoenix.getZ()))
+						+ ", leafState=" + level.getBlockState(helper.absolutePos(treeRel.above()))
+						+ ", heightAtTree=" + level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+							helper.absolutePos(treeRel).getX(), helper.absolutePos(treeRel).getZ()) + ")");
+				for (int i = 0; i < 25; i++) {
+					perchPhoenix.aiStep();
+					assertTrue(helper, perchPhoenix.isSafePerched(),
+						"Phoenix must NOT bounce off its sole close fallback perch (tick " + i
+							+ ", state=" + perchPhoenix.getAttackState() + ")");
+				}
+			} finally {
+				perchPhoenix.discard();
+				sheltered.discard();
+			}
+		} finally {
+			pNear.discard();
+			pFarOut.discard();
+			phoenix.discard();
+		}
 		helper.succeed();
 	}
 

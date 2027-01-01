@@ -141,7 +141,7 @@ public final class CinderHammerMiningHandler {
 						continue;
 					}
 					float hardness = targetState.getDestroySpeed(serverLevel, target);
-					if (hardness < 0.0F || hardness > Math.max(centerHardness * 2.5F, 5.0F)) {
+					if (hardness < 0.0F || hardness > Math.max(centerHardness * 2.5F, 1.5F)) {
 						continue;
 					}
 					if (!player.hasCorrectToolForDrops(targetState)) {

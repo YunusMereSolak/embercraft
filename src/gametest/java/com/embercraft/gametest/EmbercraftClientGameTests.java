@@ -245,6 +245,8 @@ public class EmbercraftClientGameTests implements ClientModInitializer {
 					capture(mc, "codex_toc");
 				} else if (codexPage == 2) {
 					capture(mc, "codex_page2");
+				} else if (codexPage == 12) {
+					capture(mc, "codex_page12_smithing");
 				}
 				if (codexPage >= 20) {
 					// Exercise screen resize across resolutions & Index button return

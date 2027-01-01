@@ -39,8 +39,8 @@ public class HearthstoneNetworkData extends SavedData {
 		if (channel == null || channel.isBlank()) {
 			return;
 		}
+		this.removeAnchor(pos);
 		List<GlobalPos> list = this.channels.computeIfAbsent(channel, k -> new ArrayList<>());
-		list.remove(pos);
 		list.add(pos);
 		// Keep at most the 2 most recently linked anchors per channel name for clean pairing
 		while (list.size() > 2) {
@@ -70,7 +70,7 @@ public class HearthstoneNetworkData extends SavedData {
 	@Nullable
 	public GlobalPos findPairedAnchor(String channel, GlobalPos origin) {
 		List<GlobalPos> list = this.channels.get(channel);
-		if (list == null || list.size() < 2) {
+		if (list == null || list.size() < 2 || !list.contains(origin)) {
 			return null;
 		}
 		for (GlobalPos gp : list) {

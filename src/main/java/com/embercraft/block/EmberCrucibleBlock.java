@@ -1,7 +1,9 @@
 package com.embercraft.block;
 
 import com.embercraft.item.ModItems;
+import com.embercraft.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -96,26 +98,33 @@ public class EmberCrucibleBlock extends Block implements EntityBlock {
 				: ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 		}
 		if (stack.is(Items.LAVA_BUCKET)) {
-			if (!level.isClientSide && be.insertLavaBucket()) {
+			if (!level.isClientSide) {
+				if (!be.insertLavaBucket()) {
+					return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+				}
 				if (!player.getAbilities().instabuild) {
 					player.setItemInHand(hand, new ItemStack(Items.BUCKET));
 				}
 				return ItemInteractionResult.SUCCESS;
 			}
-			return ItemInteractionResult.sidedSuccess(level.isClientSide);
+			return be.getLavaMb() == 0
+				? ItemInteractionResult.sidedSuccess(level.isClientSide)
+				: ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 		}
-		if (stack.is(ModItems.EMBER_CRYSTAL)) {
+		if (stack.is(ModItems.EMBER_CRYSTAL) && !stack.has(DataComponents.CUSTOM_NAME) && !stack.has(ModDataComponents.HEARTHSTONE_LINK)) {
 			if (!level.isClientSide) {
 				ItemStack cat = be.getItem(EmberCrucibleBlockEntity.SLOT_CATALYST);
 				if (cat.isEmpty()) {
-					be.setItem(EmberCrucibleBlockEntity.SLOT_CATALYST, stack.split(1));
+					ItemStack toPut = player.getAbilities().instabuild ? stack.copyWithCount(1) : stack.split(1);
+					be.setItem(EmberCrucibleBlockEntity.SLOT_CATALYST, toPut);
 					return ItemInteractionResult.SUCCESS;
-				} else if (cat.getCount() < cat.getMaxStackSize()) {
+				} else if (ItemStack.isSameItemSameComponents(cat, stack) && cat.getCount() < cat.getMaxStackSize()) {
 					cat.grow(1);
 					if (!player.getAbilities().instabuild) stack.shrink(1);
-					be.setChanged();
+					be.sync();
 					return ItemInteractionResult.SUCCESS;
 				}
+				return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 			}
 			return ItemInteractionResult.sidedSuccess(level.isClientSide);
 		}
@@ -131,9 +140,10 @@ public class EmberCrucibleBlock extends Block implements EntityBlock {
 				} else if (ItemStack.isSameItemSameComponents(cur, stack) && cur.getCount() < cur.getMaxStackSize()) {
 					cur.grow(1);
 					if (!player.getAbilities().instabuild) stack.shrink(1);
-					be.setChanged();
+					be.sync();
 					return ItemInteractionResult.SUCCESS;
 				}
+				return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 			}
 			return ItemInteractionResult.sidedSuccess(level.isClientSide);
 		}
@@ -159,6 +169,15 @@ public class EmberCrucibleBlock extends Block implements EntityBlock {
 				be.setItem(EmberCrucibleBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
 				return InteractionResult.SUCCESS;
 			}
+			ItemStack cat = be.getItem(EmberCrucibleBlockEntity.SLOT_CATALYST);
+			if (!cat.isEmpty()) {
+				if (!player.getInventory().add(cat.copy())) {
+					player.drop(cat.copy(), false);
+				}
+				be.setItem(EmberCrucibleBlockEntity.SLOT_CATALYST, ItemStack.EMPTY);
+				return InteractionResult.SUCCESS;
+			}
+			return InteractionResult.PASS;
 		}
 		return InteractionResult.sidedSuccess(level.isClientSide);
 	}
@@ -168,6 +187,7 @@ public class EmberCrucibleBlock extends Block implements EntityBlock {
 		if (!state.is(newState.getBlock())) {
 			if (level.getBlockEntity(pos) instanceof EmberCrucibleBlockEntity be) {
 				Containers.dropContents(level, pos, be);
+				level.updateNeighbourForOutputSignal(pos, this);
 			}
 			super.onRemove(state, level, pos, newState, movedByPiston);
 		}

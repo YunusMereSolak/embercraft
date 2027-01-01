@@ -131,6 +131,11 @@ public class CinderSentinelEntity extends Monster {
 	}
 
 	@Override
+	public boolean isSensitiveToWater() {
+		return true;
+	}
+
+	@Override
 	public boolean hurt(DamageSource source, float amount) {
 		if (!this.level().isClientSide && this.isAlive() && source.getDirectEntity() instanceof Snowball) {
 			this.setQuenched(true);

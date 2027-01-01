@@ -5,8 +5,62 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "minecraft:item",
-          "name": "embercraft:ashberry"
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "embercraft:ashberry",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "embercraft:ashberry_bush",
+                  "properties": {
+                    "age": "3"
+                  }
+                }
+              ],
+              "functions": [
+                {
+                  "function": "minecraft:set_count",
+                  "count": {
+                    "min": 2,
+                    "max": 3
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "embercraft:ashberry",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "embercraft:ashberry_bush",
+                  "properties": {
+                    "age": "2"
+                  }
+                }
+              ],
+              "functions": [
+                {
+                  "function": "minecraft:set_count",
+                  "count": {
+                    "min": 1,
+                    "max": 2
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "embercraft:ashberry"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
         }
       ]
     }

@@ -74,9 +74,13 @@ public class EmberBrazierBlockEntity extends BlockEntity {
 	}
 
 	private static boolean isActivelySmelting(BlockState state, AbstractFurnaceBlockEntity furnace) {
-		return state.hasProperty(AbstractFurnaceBlock.LIT)
-			&& state.getValue(AbstractFurnaceBlock.LIT)
-			&& !furnace.getItem(0).isEmpty();
+		if (!state.hasProperty(AbstractFurnaceBlock.LIT)
+			|| !state.getValue(AbstractFurnaceBlock.LIT)
+			|| furnace.getItem(0).isEmpty()) {
+			return false;
+		}
+		var out = furnace.getItem(2);
+		return out.isEmpty() || out.getCount() < out.getMaxStackSize();
 	}
 
 	private static void applyWarmthAura(ServerLevel level, BlockPos pos) {

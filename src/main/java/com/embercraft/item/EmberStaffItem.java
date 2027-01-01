@@ -48,7 +48,7 @@ public class EmberStaffItem extends Item {
 				player.getCooldowns().addCooldown(this, FireMechanics.RING_OF_FIRE_COOLDOWN_TICKS);
 				stack.hurtAndBreak(3, player, LivingEntity.getSlotForHand(hand));
 			} else {
-				castFireball(serverLevel, player);
+				castFireball(serverLevel, player, soulfire);
 				player.getCooldowns().addCooldown(this, FireMechanics.FIREBALL_COOLDOWN_TICKS);
 				stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
 			}
@@ -58,15 +58,54 @@ public class EmberStaffItem extends Item {
 	}
 
 	public static SmallFireball castFireball(ServerLevel level, Player player) {
+		return castFireball(level, player, false);
+	}
+
+	public static SmallFireball castFireball(ServerLevel level, Player player, boolean soulfire) {
 		Vec3 look = player.getLookAngle().normalize();
 		Vec3 spawnPos = player.getEyePosition().add(look.scale(0.8));
 
-		SmallFireball fireball = new SmallFireball(level, player, look);
+		SmallFireball fireball = new SmallFireball(level, player, look) {
+			@Override
+			public void tick() {
+				super.tick();
+				if (soulfire && this.level() instanceof ServerLevel sl && this.isAlive()) {
+					sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY(), this.getZ(), 1, 0.05, 0.05, 0.05, 0.01);
+				}
+			}
+
+			@Override
+			protected void onHitEntity(net.minecraft.world.phys.EntityHitResult result) {
+				if (!this.level().isClientSide && this.level() instanceof ServerLevel sl) {
+					if (result.getEntity() instanceof LivingEntity target && CombatSafety.canHarmTarget(player, target)) {
+						target.setLastHurtByPlayer(player);
+						if (soulfire) {
+							SoulfireHandler.applySoulBurn(sl, target, player);
+							target.hurt(sl.damageSources().indirectMagic(player, player), 5.0F);
+						} else {
+							target.igniteForSeconds(4.0F);
+							target.hurt(sl.damageSources().fireball(this, player), 5.0F);
+						}
+					}
+					this.discard();
+				}
+			}
+
+			@Override
+			protected void onHitBlock(net.minecraft.world.phys.BlockHitResult result) {
+				if (!this.level().isClientSide && this.level() instanceof ServerLevel sl) {
+					sl.sendParticles(soulfire ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
+						this.getX(), this.getY(), this.getZ(), 8, 0.15, 0.15, 0.15, 0.04);
+					this.discard();
+				}
+			}
+		};
 		fireball.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
 		level.addFreshEntity(fireball);
 
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.9F, 1.0F);
-		level.sendParticles(ParticleTypes.FLAME, spawnPos.x, spawnPos.y, spawnPos.z, 6, 0.1, 0.1, 0.1, 0.05);
+		level.playSound(null, player.getX(), player.getY(), player.getZ(),
+			soulfire ? ModSounds.SOULFIRE_BURN : SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.9F, 1.0F);
+		level.sendParticles(soulfire ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, spawnPos.x, spawnPos.y, spawnPos.z, 6, 0.1, 0.1, 0.1, 0.05);
 		return fireball;
 	}
 
@@ -85,6 +124,7 @@ public class EmberStaffItem extends Item {
 			if (target.position().distanceToSqr(origin) <= radius * radius) {
 				target.igniteForSeconds(soulfire ? FireMechanics.RING_OF_FIRE_IGNITE_SECONDS * 0.75F : FireMechanics.RING_OF_FIRE_IGNITE_SECONDS);
 				if (soulfire) {
+					target.hurt(level.damageSources().indirectMagic(player, player), 4.0F);
 					SoulfireHandler.applySoulBurn(level, target, player);
 				} else {
 					target.hurt(level.damageSources().playerAttack(player), FireMechanics.RING_OF_FIRE_DAMAGE);
@@ -112,6 +152,9 @@ public class EmberStaffItem extends Item {
 
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+		if (SoulfireHandler.isSoulfireInfused(stack)) {
+			tooltipComponents.add(Component.translatable("tooltip.embercraft.soulfire_infused").withStyle(ChatFormatting.AQUA));
+		}
 		tooltipComponents.add(Component.translatable("tooltip.embercraft.ember_staff.1").withStyle(ChatFormatting.GOLD));
 		tooltipComponents.add(Component.translatable("tooltip.embercraft.ember_staff.2").withStyle(ChatFormatting.RED));
 	}

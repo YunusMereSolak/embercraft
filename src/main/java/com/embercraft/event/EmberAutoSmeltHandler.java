@@ -93,9 +93,19 @@ public final class EmberAutoSmeltHandler {
 				ItemStack result = recipe.get().value().getResultItem(serverLevel.registryAccess()).copy();
 				if (!result.isEmpty()) {
 					int count = result.getCount() * drop.getCount();
-					// Molten Vein: bonus smelted ingot/crystal chance on raw ore drops (avoid self-block loops like cobblestone)
-					boolean isRawOreDrop = drop.getItem() != state.getBlock().asItem();
-					if (moltenVeinLevel > 0 && isRawOreDrop && serverLevel.random.nextFloat() < bonusChance) {
+					// Molten Vein: bonus smelted ingot/crystal chance on actual ores only (never Stone->Cobble->Stone loops)
+					boolean isOreBlock = state.is(net.minecraft.tags.BlockTags.IRON_ORES)
+						|| state.is(net.minecraft.tags.BlockTags.GOLD_ORES)
+						|| state.is(net.minecraft.tags.BlockTags.COPPER_ORES)
+						|| state.is(net.minecraft.tags.BlockTags.COAL_ORES)
+						|| state.is(net.minecraft.tags.BlockTags.DIAMOND_ORES)
+						|| state.is(net.minecraft.tags.BlockTags.EMERALD_ORES)
+						|| state.is(net.minecraft.tags.BlockTags.LAPIS_ORES)
+						|| state.is(net.minecraft.tags.BlockTags.REDSTONE_ORES)
+						|| state.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "ores")))
+						|| state.is(com.embercraft.block.ModBlocks.EMBER_ORE)
+						|| state.is(com.embercraft.block.ModBlocks.DEEPSLATE_EMBER_ORE);
+					if (moltenVeinLevel > 0 && isOreBlock && serverLevel.random.nextFloat() < bonusChance) {
 						count += 1;
 					}
 					int maxStack = Math.max(1, result.getMaxStackSize());
@@ -119,6 +129,7 @@ public final class EmberAutoSmeltHandler {
 			return true;
 		}
 
+		state.getBlock().playerWillDestroy(serverLevel, pos, state, player);
 		serverLevel.removeBlock(pos, false);
 		serverLevel.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
 		player.awardStat(Stats.BLOCK_MINED.get(state.getBlock()));

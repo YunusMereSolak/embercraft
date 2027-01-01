@@ -34,9 +34,12 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.client.renderer.entity.ArmorStandRenderer;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
@@ -67,18 +70,27 @@ public class EmbercraftClient implements ClientModInitializer {
 
 		// Block entity renderers & cutout/translucent layers
 		BlockEntityRenderers.register(ModBlockEntities.EMBER_CRUCIBLE, EmberCrucibleRenderer::new);
+		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.EMBER_CRUCIBLE, RenderType.cutout());
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.ASHBERRY_BUSH, RenderType.cutout());
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.BLAZEBLOOM, RenderType.cutout());
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.EMBER_LANTERN, RenderType.cutout());
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.ASHEN_GLASS, RenderType.translucent());
 
-		// Player feature layers (Phoenix Mantle wings & perched Cinder Salamander)
+		// Feature layers (Phoenix Mantle wings on players/armor stands/humanoid mobs & perched Cinder Salamander on players)
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, renderer, registrationHelper, context) -> {
 			if (renderer instanceof PlayerRenderer playerRenderer) {
 				registrationHelper.register(new PhoenixMantleLayer<>(playerRenderer, context.getModelSet()));
 				registrationHelper.register(new SalamanderShoulderLayer(playerRenderer, context.getModelSet()));
+			} else if (renderer instanceof ArmorStandRenderer armorStandRenderer) {
+				registrationHelper.register(new PhoenixMantleLayer<>(armorStandRenderer, context.getModelSet()));
+			} else if (renderer instanceof HumanoidMobRenderer<?, ?> humanoidRenderer) {
+				registerMantleOnHumanoid(humanoidRenderer, registrationHelper, context.getModelSet());
 			}
 		});
+		// Hide player cape while wearing Phoenix Mantle so it doesn't clip through wings
+		LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(player ->
+			!player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(ModItems.PHOENIX_MANTLE)
+		);
 
 		// S2C visual animation packets
 		ClientPlayNetworking.registerGlobalReceiver(ModNetworking.CharmRescuePayload.TYPE, (payload, context) ->
@@ -94,17 +106,14 @@ public class EmbercraftClient implements ClientModInitializer {
 			})
 		);
 		ClientPlayNetworking.registerGlobalReceiver(ModNetworking.HearthstoneChannelPayload.TYPE, (payload, context) ->
-			context.client().execute(() -> {
-				ClientAnimationState.hearthstoneTicks = payload.ticks();
-				ClientAnimationState.hearthstoneMaxTicks = Math.max(1, payload.maxTicks());
-			})
+			context.client().execute(() -> ClientAnimationState.setHearthstoneProgress(payload.ticks(), payload.maxTicks()))
 		);
 		ClientPlayNetworking.registerGlobalReceiver(ModNetworking.SalamanderShoulderPayload.TYPE, (payload, context) ->
 			context.client().execute(() -> {
 				if (payload.perched()) {
-					ClientAnimationState.SALAMANDER_SHOULDER_PLAYERS.add(payload.playerId());
+					ClientAnimationState.SALAMANDER_SHOULDER_PLAYERS.add(payload.playerUuid());
 				} else {
-					ClientAnimationState.SALAMANDER_SHOULDER_PLAYERS.remove(payload.playerId());
+					ClientAnimationState.SALAMANDER_SHOULDER_PLAYERS.remove(payload.playerUuid());
 				}
 			})
 		);
@@ -117,13 +126,17 @@ public class EmbercraftClient implements ClientModInitializer {
 			}
 		};
 
-		// Client animation tick, Skiff boost C2S input, disconnect reset & HUD overlay
+		// Client animation tick, Skiff boost C2S input (driver-only + debounced), disconnect reset & HUD overlay
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			ClientAnimationState.tick();
-			if (client.player != null && client.options.keyJump.isDown()
+			if (client.player != null && client.screen == null
+				&& ClientAnimationState.skiffBoostSendCooldown == 0
+				&& client.options.keyJump.isDown()
 				&& client.player.getVehicle() instanceof com.embercraft.entity.EmberSkiffEntity skiff
+				&& skiff.getControllingPassenger() == client.player
 				&& skiff.getBoostFuel() > 0 && skiff.getBoostTicks() == 0 && skiff.isOnOrInLava()) {
 				ClientPlayNetworking.send(new ModNetworking.SkiffBoostPayload());
+				ClientAnimationState.skiffBoostSendCooldown = 10;
 			}
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientAnimationState.reset());
@@ -168,5 +181,13 @@ public class EmbercraftClient implements ClientModInitializer {
 		}
 
 		EmbercraftMod.LOGGER.info("Embercraft 3.0 client initialized with custom models, animations & HUD.");
+	}
+
+	private static <T extends net.minecraft.world.entity.Mob, M extends net.minecraft.client.model.HumanoidModel<T>> void registerMantleOnHumanoid(
+		HumanoidMobRenderer<T, M> renderer,
+		LivingEntityFeatureRendererRegistrationCallback.RegistrationHelper helper,
+		net.minecraft.client.model.geom.EntityModelSet modelSet
+	) {
+		helper.register(new PhoenixMantleLayer<>(renderer, modelSet));
 	}
 }

@@ -96,6 +96,7 @@ public class EmbercraftMod implements ModInitializer {
 		HearthstoneChannelHandler.register();
 		SalamanderShoulderHandler.register();
 		VolcanicFarmingHandler.register();
+		com.embercraft.entity.EmberSkiffEntity.registerPassengerSafety();
 		ModWorldGeneration.register();
 
 		LOGGER.info("Embercraft 3.0 initialized! 10 new features, custom synthesized OGG audio, 16x16 art & upgraded Phoenix AI ready.");

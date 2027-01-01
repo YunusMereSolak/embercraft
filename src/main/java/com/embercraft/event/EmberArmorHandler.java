@@ -89,8 +89,8 @@ public final class EmberArmorHandler {
 			return;
 		}
 		if (hasFullEmberArmor(victim)
-			&& !source.is(DamageTypeTags.IS_PROJECTILE)
 			&& source.getEntity() instanceof LivingEntity attacker
+			&& source.getDirectEntity() == attacker
 			&& CombatSafety.canHarmTarget(victim, attacker)) {
 			attacker.igniteForSeconds(3.0F);
 			if (victim.level() instanceof ServerLevel serverLevel) {

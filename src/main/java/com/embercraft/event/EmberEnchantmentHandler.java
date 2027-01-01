@@ -72,9 +72,10 @@ public final class EmberEnchantmentHandler {
 		if (blocked || damageTaken <= 0.0F || !(victim.level() instanceof ServerLevel serverLevel)) {
 			return;
 		}
-		if (!victim.isOnFire() || !CombatSafety.isValidMobTarget(victim)
+		if (!victim.isOnFire()
 			|| !(source.getEntity() instanceof LivingEntity attacker)
-			|| source.getDirectEntity() != attacker || attacker == victim) {
+			|| source.getDirectEntity() != attacker
+			|| !CombatSafety.canHarmTarget(attacker, victim)) {
 			return;
 		}
 		ItemStack weapon = attacker.getMainHandItem();

@@ -203,14 +203,15 @@ public class EmberSovereignEntity extends Monster {
 			LivingEntity target = this.getTarget();
 			if (target != null && target.isAlive()) {
 				this.flameWaveCooldown--;
-				if (this.flameWaveCooldown <= 0 && this.distanceToSqr(target) <= 81.0 && this.pendingSlamTicks == 0) {
+				if (this.flameWaveCooldown <= 0 && this.distanceToSqr(target) <= 81.0
+					&& this.hasLineOfSight(target) && this.pendingSlamTicks == 0) {
 					castFlameWave(serverLevel, target);
 					this.flameWaveCooldown = this.isEnraged() ? 70 : 90;
 				}
 
 				if (this.isEnraged()) {
 					this.ringSlamCooldown--;
-					if (this.ringSlamCooldown <= 0 && this.pendingSlamTicks == 0) {
+					if (this.ringSlamCooldown <= 0 && this.distanceToSqr(target) <= 64.0 && this.pendingSlamTicks == 0) {
 						this.startAnim(ANIM_RING_SLAM, 24);
 						this.pendingSlamTicks = 8;
 						this.playSound(ModSounds.EMBER_SOVEREIGN_ROAR, 1.1F, 1.15F);
@@ -229,7 +230,9 @@ public class EmberSovereignEntity extends Monster {
 
 	@Override
 	public boolean doHurtTarget(Entity target) {
-		this.startAnim(ANIM_MELEE, 16);
+		if (this.pendingSlamTicks == 0) {
+			this.startAnim(ANIM_MELEE, 16);
+		}
 		boolean hit = super.doHurtTarget(target);
 		if (hit) {
 			target.igniteForSeconds(4.0F);
@@ -247,7 +250,7 @@ public class EmberSovereignEntity extends Monster {
 		List<LivingEntity> candidates = level.getEntitiesOfClass(
 			LivingEntity.class,
 			this.getBoundingBox().inflate(range),
-			e -> e != this && !(e instanceof CinderSentinelEntity) && CombatSafety.isValidMobTarget(e)
+			e -> e != this && !this.isAlliedTo(e) && CombatSafety.isValidMobTarget(e)
 		);
 		for (LivingEntity e : candidates) {
 			if (FireMechanics.isWithinFlameCone(origin, look, e.getBoundingBox().getCenter(), range, 0.6)) {
@@ -270,7 +273,7 @@ public class EmberSovereignEntity extends Monster {
 
 		List<LivingEntity> candidates = level.getEntitiesOfClass(
 			LivingEntity.class, box,
-			e -> e != this && !(e instanceof CinderSentinelEntity) && CombatSafety.isValidMobTarget(e)
+			e -> e != this && !this.isAlliedTo(e) && CombatSafety.isValidMobTarget(e)
 		);
 		for (LivingEntity e : candidates) {
 			if (e.position().distanceToSqr(origin) <= radius * radius) {
@@ -347,6 +350,9 @@ public class EmberSovereignEntity extends Monster {
 			);
 			for (ServerPlayer player : nearby) {
 				ModCriteria.trigger(player, ModCriteria.EVENT_SLAY_SOVEREIGN);
+			}
+			if (damageSource.getEntity() instanceof ServerPlayer killer && !killer.isSpectator() && !nearby.contains(killer)) {
+				ModCriteria.trigger(killer, ModCriteria.EVENT_SLAY_SOVEREIGN);
 			}
 		}
 	}

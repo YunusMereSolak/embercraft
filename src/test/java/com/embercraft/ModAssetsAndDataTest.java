@@ -557,6 +557,57 @@ class ModAssetsAndDataTest {
 		}
 	}
 
+	@Test
+	void survivalObtainabilityEnchantTagsHollowCrucibleAegisAndSoulfireRecipesAreValid() throws IOException {
+		// 1. Blazebloom obtainable in Ashen Sanctum chest loot + craftable to pollen + no pollen dupe on break
+		String sanctumLoot = Files.readString(DATA.resolve("loot_table/chests/ashen_sanctum.json"));
+		assertTrue(sanctumLoot.contains("embercraft:blazebloom"), "ashen_sanctum chest loot must include blazebloom");
+		String blazebloomLoot = Files.readString(DATA.resolve("loot_table/blocks/blazebloom.json"));
+		assertTrue(blazebloomLoot.contains("embercraft:blazebloom"));
+		assertFalse(blazebloomLoot.contains("embercraft:blazebloom_pollen"),
+			"blazebloom block loot must NOT drop pollen unconditionally (prevents infinite instabreak dupe)");
+		assertTrue(Files.exists(DATA.resolve("recipe/blazebloom_pollen.json")), "Missing blazebloom_pollen recipe");
+
+		// 2. Enchantability & mineable tags
+		String durability = Files.readString(RESOURCES.resolve("data/minecraft/tags/item/enchantable/durability.json"));
+		assertTrue(durability.contains("embercraft:phoenix_mantle"));
+		assertTrue(durability.contains("embercraft:aegis_of_embers"));
+		String equippable = Files.readString(RESOURCES.resolve("data/minecraft/tags/item/enchantable/equippable.json"));
+		assertTrue(equippable.contains("embercraft:phoenix_mantle"));
+		String shovel = Files.readString(RESOURCES.resolve("data/minecraft/tags/block/mineable/shovel.json"));
+		assertTrue(shovel.contains("embercraft:scorched_farmland"));
+
+		// 3. Ember Crucible must be hollow multi-element model (not opaque cube_bottom_top)
+		JsonObject crucibleModel = JsonParser.parseString(
+			Files.readString(ASSETS.resolve("models/block/ember_crucible.json"))
+		).getAsJsonObject();
+		assertTrue(crucibleModel.has("elements"), "ember_crucible.json must define hollow multi-element geometry");
+		assertNotEquals("minecraft:block/cube_bottom_top",
+			crucibleModel.has("parent") ? crucibleModel.get("parent").getAsString() : "");
+
+		// 4. Aegis of Embers model has display transforms and blocking + charged+blocking overrides
+		JsonObject aegis = JsonParser.parseString(
+			Files.readString(ASSETS.resolve("models/item/aegis_of_embers.json"))
+		).getAsJsonObject();
+		assertTrue(aegis.has("display"), "aegis_of_embers.json must define display transforms");
+		String ovStr = aegis.getAsJsonArray("overrides").toString();
+		assertTrue(ovStr.contains("aegis_of_embers_blocking"));
+		assertTrue(ovStr.contains("aegis_of_embers_charged_blocking"));
+		assertTrue(Files.exists(ASSETS.resolve("models/item/aegis_of_embers_blocking.json")));
+		assertTrue(Files.exists(ASSETS.resolve("models/item/aegis_of_embers_charged_blocking.json")));
+
+		// 5. Soulfire smithing recipes use Soul Ember (template) + Ember Crystal (addition), NOT 2x Soul Ember
+		for (String rName : List.of(
+			"inferno_blade_soulfire_smithing.json",
+			"ember_bow_soulfire_smithing.json",
+			"ember_staff_soulfire_smithing.json"
+		)) {
+			JsonObject rec = JsonParser.parseString(Files.readString(DATA.resolve("recipe/" + rName))).getAsJsonObject();
+			assertEquals("embercraft:soul_ember", rec.getAsJsonObject("template").get("item").getAsString());
+			assertEquals("embercraft:ember_crystal", rec.getAsJsonObject("addition").get("item").getAsString());
+		}
+	}
+
 	private static int[] readPngDimensions(Path pngPath) throws IOException {
 		byte[] bytes = Files.readAllBytes(pngPath);
 		assertTrue(bytes.length > 24, "PNG too small: " + pngPath);

@@ -123,37 +123,38 @@ public class EmberCrucibleBlockEntity extends BlockEntity implements WorldlyCont
 		return 0;
 	}
 
+	private static final Map<Item, Integer> IRON_RECYCLE_MAP = Map.ofEntries(
+		Map.entry(Items.IRON_PICKAXE, 3), Map.entry(Items.IRON_AXE, 3), Map.entry(Items.IRON_SWORD, 2),
+		Map.entry(Items.IRON_SHOVEL, 1), Map.entry(Items.IRON_HOE, 2),
+		Map.entry(Items.IRON_HELMET, 5), Map.entry(Items.IRON_CHESTPLATE, 8),
+		Map.entry(Items.IRON_LEGGINGS, 7), Map.entry(Items.IRON_BOOTS, 4)
+	);
+	private static final Map<Item, Integer> GOLD_RECYCLE_MAP = Map.ofEntries(
+		Map.entry(Items.GOLDEN_PICKAXE, 3), Map.entry(Items.GOLDEN_AXE, 3), Map.entry(Items.GOLDEN_SWORD, 2),
+		Map.entry(Items.GOLDEN_SHOVEL, 1), Map.entry(Items.GOLDEN_HOE, 2),
+		Map.entry(Items.GOLDEN_HELMET, 5), Map.entry(Items.GOLDEN_CHESTPLATE, 8),
+		Map.entry(Items.GOLDEN_LEGGINGS, 7), Map.entry(Items.GOLDEN_BOOTS, 4)
+	);
+	private static final Map<Item, Integer> EMBER_RECYCLE_MAP = Map.ofEntries(
+		Map.entry(ModItems.EMBER_PICKAXE, 3), Map.entry(ModItems.INFERNO_BLADE, 2),
+		Map.entry(ModItems.CINDER_HAMMER, 5), Map.entry(ModItems.EMBER_HELMET, 5),
+		Map.entry(ModItems.EMBER_CHESTPLATE, 8), Map.entry(ModItems.EMBER_LEGGINGS, 7),
+		Map.entry(ModItems.EMBER_BOOTS, 4)
+	);
+
 	@Nullable
 	public static ItemStack computeRecycleResult(ItemStack stack) {
 		Item item = stack.getItem();
-		Map<Item, Integer> ironMap = Map.ofEntries(
-			Map.entry(Items.IRON_PICKAXE, 3), Map.entry(Items.IRON_AXE, 3), Map.entry(Items.IRON_SWORD, 2),
-			Map.entry(Items.IRON_SHOVEL, 1), Map.entry(Items.IRON_HOE, 2),
-			Map.entry(Items.IRON_HELMET, 5), Map.entry(Items.IRON_CHESTPLATE, 8),
-			Map.entry(Items.IRON_LEGGINGS, 7), Map.entry(Items.IRON_BOOTS, 4)
-		);
-		Map<Item, Integer> goldMap = Map.ofEntries(
-			Map.entry(Items.GOLDEN_PICKAXE, 3), Map.entry(Items.GOLDEN_AXE, 3), Map.entry(Items.GOLDEN_SWORD, 2),
-			Map.entry(Items.GOLDEN_SHOVEL, 1), Map.entry(Items.GOLDEN_HOE, 2),
-			Map.entry(Items.GOLDEN_HELMET, 5), Map.entry(Items.GOLDEN_CHESTPLATE, 8),
-			Map.entry(Items.GOLDEN_LEGGINGS, 7), Map.entry(Items.GOLDEN_BOOTS, 4)
-		);
-		Map<Item, Integer> emberMap = Map.ofEntries(
-			Map.entry(ModItems.EMBER_PICKAXE, 3), Map.entry(ModItems.INFERNO_BLADE, 2),
-			Map.entry(ModItems.CINDER_HAMMER, 5), Map.entry(ModItems.EMBER_HELMET, 5),
-			Map.entry(ModItems.EMBER_CHESTPLATE, 8), Map.entry(ModItems.EMBER_LEGGINGS, 7),
-			Map.entry(ModItems.EMBER_BOOTS, 4)
-		);
-		if (ironMap.containsKey(item)) {
-			int out = FireMechanics.computeRecycleOutput(ironMap.get(item), stack.getDamageValue(), stack.getMaxDamage());
+		if (IRON_RECYCLE_MAP.containsKey(item)) {
+			int out = FireMechanics.computeRecycleOutput(IRON_RECYCLE_MAP.get(item), stack.getDamageValue(), stack.getMaxDamage());
 			return new ItemStack(Items.IRON_INGOT, out);
 		}
-		if (goldMap.containsKey(item)) {
-			int out = FireMechanics.computeRecycleOutput(goldMap.get(item), stack.getDamageValue(), stack.getMaxDamage());
+		if (GOLD_RECYCLE_MAP.containsKey(item)) {
+			int out = FireMechanics.computeRecycleOutput(GOLD_RECYCLE_MAP.get(item), stack.getDamageValue(), stack.getMaxDamage());
 			return new ItemStack(Items.GOLD_INGOT, out);
 		}
-		if (emberMap.containsKey(item)) {
-			int out = FireMechanics.computeRecycleOutput(emberMap.get(item), stack.getDamageValue(), stack.getMaxDamage());
+		if (EMBER_RECYCLE_MAP.containsKey(item)) {
+			int out = FireMechanics.computeRecycleOutput(EMBER_RECYCLE_MAP.get(item), stack.getDamageValue(), stack.getMaxDamage());
 			return new ItemStack(ModItems.BLAZING_INGOT, out);
 		}
 		return null;
@@ -233,7 +234,7 @@ public class EmberCrucibleBlockEntity extends BlockEntity implements WorldlyCont
 		}
 	}
 
-	private void sync() {
+	public void sync() {
 		this.setChanged();
 		if (this.level != null) {
 			this.level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());

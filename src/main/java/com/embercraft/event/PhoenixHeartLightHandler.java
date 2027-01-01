@@ -47,7 +47,7 @@ public final class PhoenixHeartLightHandler {
 			for (LightRecord record : ACTIVE_LIGHTS.values()) {
 				ServerLevel lvl = server.getLevel(record.dimension);
 				if (lvl != null && lvl.isLoaded(record.pos) && lvl.getBlockState(record.pos).is(ModBlocks.PHOENIX_LIGHT)) {
-					lvl.setBlock(record.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+					lvl.setBlock(record.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
 				}
 			}
 			ACTIVE_LIGHTS.clear();
@@ -135,7 +135,7 @@ public final class PhoenixHeartLightHandler {
 		BlockState state = level.getBlockState(targetPos);
 		if (state.isAir() || state.is(ModBlocks.PHOENIX_LIGHT)) {
 			if (!state.is(ModBlocks.PHOENIX_LIGHT)) {
-				level.setBlock(targetPos, ModBlocks.PHOENIX_LIGHT.defaultBlockState(), Block.UPDATE_ALL);
+				level.setBlock(targetPos, ModBlocks.PHOENIX_LIGHT.defaultBlockState(), Block.UPDATE_CLIENTS);
 			}
 			level.scheduleTick(targetPos, ModBlocks.PHOENIX_LIGHT, 6);
 			ACTIVE_LIGHTS.put(id, new LightRecord(level.dimension(), targetPos));
@@ -157,7 +157,7 @@ public final class PhoenixHeartLightHandler {
 		}
 		ServerLevel prevLevel = server.getLevel(prev.dimension);
 		if (prevLevel != null && prevLevel.isLoaded(prev.pos) && prevLevel.getBlockState(prev.pos).is(ModBlocks.PHOENIX_LIGHT)) {
-			prevLevel.setBlock(prev.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+			prevLevel.setBlock(prev.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
 		}
 	}
 

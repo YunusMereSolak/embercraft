@@ -4,6 +4,7 @@ import com.embercraft.EmbercraftMod;
 import com.embercraft.client.ModModelLayers;
 import com.embercraft.client.model.CinderSalamanderModel;
 import com.embercraft.entity.CinderSalamanderEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
@@ -22,6 +23,14 @@ public class CinderSalamanderRenderer extends MobRenderer<CinderSalamanderEntity
 				return GLOW;
 			}
 		});
+	}
+
+	@Override
+	protected void scale(CinderSalamanderEntity entity, PoseStack poseStack, float partialTick) {
+		if (entity.isBaby()) {
+			poseStack.scale(0.55F, 0.55F, 0.55F);
+		}
+		super.scale(entity, poseStack, partialTick);
 	}
 
 	@Override

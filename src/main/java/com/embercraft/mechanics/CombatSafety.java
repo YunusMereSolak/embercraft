@@ -17,7 +17,7 @@ public final class CombatSafety {
 	}
 
 	public static boolean isValidMobTarget(@Nullable LivingEntity target) {
-		if (target == null || !target.isAlive() || target instanceof ArmorStand) {
+		if (target == null || !target.isAlive() || target.isInvulnerable() || target instanceof ArmorStand) {
 			return false;
 		}
 		return !(target instanceof Player player && (player.isCreative() || player.isSpectator()));
@@ -38,6 +38,9 @@ public final class CombatSafety {
 		if (attacker != null && target instanceof OwnableEntity ownable) {
 			UUID ownerId = ownable.getOwnerUUID();
 			if (ownerId != null && ownerId.equals(attacker.getUUID())) {
+				return false;
+			}
+			if (attacker instanceof Player && target.level() instanceof ServerLevel serverLevel && !serverLevel.getServer().isPvpAllowed() && ownerId != null) {
 				return false;
 			}
 			if (attacker instanceof Player attackerPlayer && ownable.getOwner() instanceof Player ownerPlayer) {
@@ -65,8 +68,14 @@ public final class CombatSafety {
 		if (ownerUuid != null && ownerUuid.equals(target.getUUID())) {
 			return false;
 		}
-		if (ownerUuid != null && target instanceof OwnableEntity ownable && ownerUuid.equals(ownable.getOwnerUUID())) {
-			return false;
+		if (ownerUuid != null && target instanceof OwnableEntity ownable) {
+			UUID petOwner = ownable.getOwnerUUID();
+			if (ownerUuid.equals(petOwner)) {
+				return false;
+			}
+			if (petOwner != null && !level.getServer().isPvpAllowed()) {
+				return false;
+			}
 		}
 		if (ownerUuid != null && target instanceof Player && !level.getServer().isPvpAllowed()) {
 			return false;

@@ -54,7 +54,7 @@ public final class EmberHudOverlay {
 		}
 		int barW = 72;
 		int cx = width / 2;
-		int cy = height / 2 + 24;
+		int cy = height / 2 + 27;
 		float frac = Mth.clamp(ClientAnimationState.hearthstoneTicks / (float) ClientAnimationState.hearthstoneMaxTicks, 0.0F, 1.0F);
 		int filled = Math.round(barW * frac);
 		graphics.fill(cx - barW / 2 - 1, cy - 1, cx + barW / 2 + 1, cy + 5, 0xCC1A0B05);
@@ -110,45 +110,46 @@ public final class EmberHudOverlay {
 		}
 		ItemStack main = player.getMainHandItem();
 		ItemStack off = player.getOffhandItem();
-		ItemStack active = isEmberHudItem(main) ? main : (isEmberHudItem(off) ? off : ItemStack.EMPTY);
-		Item item = active.getItem();
 		int cx = width / 2;
-		int cy = height / 2 + 12;
+		int cy = height / 2 + 15;
 
 		// Auto-smelt sneak indicator for Ember Pickaxe
 		if (main.getItem() == ModItems.EMBER_PICKAXE && player.isShiftKeyDown()) {
 			Component label = Component.translatable("hud.embercraft.autosmelt_off");
 			int tw = mc.font.width(label);
-			graphics.drawString(mc.font, label, cx - tw / 2, cy + 4, 0xFFAA44, true);
-			return;
+			graphics.drawString(mc.font, label, cx - tw / 2, cy, 0xFFAA44, true);
+			cy += 11;
 		}
 
-		if (active.isEmpty()) {
-			return;
+		// Render mainhand and offhand widgets independently so e.g. Inferno Blade + offhand Aegis both display!
+		cy = renderItemWidget(graphics, player, main, cx, cy, partialTick);
+		if (off.getItem() != main.getItem()) {
+			renderItemWidget(graphics, player, off, cx, cy, partialTick);
 		}
+	}
 
-		// Ember Gauntlet charge bar (supports main hand or offhand)
+	private static int renderItemWidget(GuiGraphics graphics, Player player, ItemStack stack, int cx, int cy, float partialTick) {
+		if (stack.isEmpty() || !isEmberHudItem(stack)) {
+			return cy;
+		}
+		Item item = stack.getItem();
 		if (item == ModItems.EMBER_GAUNTLET) {
-			int charge = EmberGauntletItem.getCharge(active);
+			int charge = EmberGauntletItem.getCharge(stack);
 			int barW = 48;
 			int filled = Math.round(barW * (charge / (float) FireMechanics.GAUNTLET_MAX_CHARGE));
 			graphics.fill(cx - barW / 2 - 1, cy - 1, cx + barW / 2 + 1, cy + 4, 0xAA1A0B05);
 			graphics.fill(cx - barW / 2, cy, cx - barW / 2 + filled, cy + 3, charge > 0 ? 0xFFFF6A00 : 0xFF552211);
-			return;
+			return cy + 8;
 		}
-
-		// Aegis of Embers heat pips (main hand or offhand)
 		if (item == ModItems.AEGIS_OF_EMBERS) {
-			int heat = AegisOfEmbersItem.getHeat(active);
+			int heat = AegisOfEmbersItem.getHeat(stack);
 			for (int i = 0; i < AegisOfEmbersItem.MAX_HEAT; i++) {
 				int px = cx - 15 + i * 11;
 				graphics.fill(px - 1, cy - 1, px + 9, cy + 5, 0xAA1A0B05);
 				graphics.fill(px, cy, px + 8, cy + 4, i < heat ? 0xFFFFAA22 : 0xFF442211);
 			}
-			return;
+			return cy + 9;
 		}
-
-		// Ability cooldown indicator for fiery active weapons
 		if (item == ModItems.INFERNO_BLADE || item == ModItems.EMBER_STAFF || item == ModItems.CINDER_HAMMER) {
 			float cd = player.getCooldowns().getCooldownPercent(item, partialTick);
 			if (cd > 0.01F) {
@@ -156,8 +157,10 @@ public final class EmberHudOverlay {
 				int filled = Math.round(barW * (1.0F - cd));
 				graphics.fill(cx - barW / 2 - 1, cy - 1, cx + barW / 2 + 1, cy + 3, 0xAA1A0B05);
 				graphics.fill(cx - barW / 2, cy, cx - barW / 2 + filled, cy + 2, 0xFFFF8811);
+				return cy + 7;
 			}
 		}
+		return cy;
 	}
 
 	private static boolean isEmberHudItem(ItemStack stack) {

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "embercraft:blazebloom"
+    }
+  ],
+  "result": {
+    "id": "embercraft:blazebloom_pollen",
+    "count": 2
+  }
+}

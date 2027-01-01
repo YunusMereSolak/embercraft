@@ -27,7 +27,14 @@
       "embercraft:ember_helmet",
       "embercraft:ember_chestplate",
       "embercraft:ember_leggings",
-      "embercraft:ember_boots"
+      "embercraft:ember_boots",
+      "embercraft:aegis_of_embers",
+      "embercraft:ember_skiff",
+      "embercraft:chest_ember_skiff",
+      "embercraft:phoenix_mantle_smithing",
+      "embercraft:inferno_blade_soulfire_smithing",
+      "embercraft:ember_bow_soulfire_smithing",
+      "embercraft:ember_staff_soulfire_smithing"
     ]
   }
 }

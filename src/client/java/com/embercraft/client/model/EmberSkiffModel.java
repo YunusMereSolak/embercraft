@@ -37,11 +37,11 @@ public class EmberSkiffModel extends HierarchicalModel<EmberSkiffEntity> {
 			PartPose.offset(0.0F, 0.0F, 0.0F)
 		);
 		root.addOrReplaceChild("side_left",
-			CubeListBuilder.create().texOffs(0, 31).addBox(-10.0F, -5.0F, -14.0F, 2.0F, 6.0F, 28.0F),
+			CubeListBuilder.create().texOffs(0, 30).addBox(-10.0F, -5.0F, -14.0F, 2.0F, 6.0F, 28.0F),
 			PartPose.offset(0.0F, 0.0F, 0.0F)
 		);
 		root.addOrReplaceChild("side_right",
-			CubeListBuilder.create().texOffs(0, 31).addBox(8.0F, -5.0F, -14.0F, 2.0F, 6.0F, 28.0F),
+			CubeListBuilder.create().texOffs(0, 30).addBox(8.0F, -5.0F, -14.0F, 2.0F, 6.0F, 28.0F),
 			PartPose.offset(0.0F, 0.0F, 0.0F)
 		);
 		root.addOrReplaceChild("prow",
@@ -77,7 +77,8 @@ public class EmberSkiffModel extends HierarchicalModel<EmberSkiffEntity> {
 	public void setupAnim(EmberSkiffEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
 		this.root().getAllParts().forEach(ModelPart::resetPose);
 		this.chest.visible = entity.hasChest();
-		float phase = entity.paddlePhase;
+		float partial = ageInTicks - (float) entity.tickCount;
+		float phase = Mth.lerp(Mth.clamp(partial, 0.0F, 1.0F), entity.prevPaddlePhase, entity.paddlePhase);
 		this.leftOar.yRot = Mth.sin(phase) * 0.45F;
 		this.leftOar.zRot = Mth.cos(phase) * 0.15F;
 		this.rightOar.yRot = -Mth.sin(phase) * 0.45F;

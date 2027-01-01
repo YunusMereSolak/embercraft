@@ -26,6 +26,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.UUID;
+
 /**
  * Hearthstone Anchor block:
  * - Link two anchors using an Ember Seal (or renamed Ember Crystal).
@@ -58,10 +60,20 @@ public class HearthstoneAnchorBlock extends Block implements EntityBlock {
 		// Link with Ember Seal or renamed Ember Crystal
 		boolean isNamedCrystal = stack.is(ModItems.EMBER_CRYSTAL) && stack.has(DataComponents.CUSTOM_NAME);
 		if (stack.is(ModItems.EMBER_SEAL) || isNamedCrystal) {
-			String channel = stack.has(DataComponents.CUSTOM_NAME)
-				? stack.getHoverName().getString().trim()
-				: stack.getOrDefault(ModDataComponents.HEARTHSTONE_LINK, "hearth-default");
-			if (channel.isEmpty()) channel = "hearth-default";
+			if (!sl.mayInteract(sp, pos) || sl.getServer().isUnderSpawnProtection(sl, pos, sp)) {
+				return ItemInteractionResult.FAIL;
+			}
+			String channel;
+			if (stack.has(DataComponents.CUSTOM_NAME)) {
+				channel = stack.getHoverName().getString().trim();
+				if (channel.isEmpty()) {
+					channel = "seal-" + UUID.randomUUID().toString().substring(0, 8);
+				}
+			} else if (stack.has(ModDataComponents.HEARTHSTONE_LINK)) {
+				channel = stack.get(ModDataComponents.HEARTHSTONE_LINK);
+			} else {
+				channel = "seal-" + UUID.randomUUID().toString().substring(0, 8);
+			}
 			be.setChannel(channel);
 			data.registerAnchor(channel, here);
 			stack.set(ModDataComponents.HEARTHSTONE_LINK, channel);
@@ -83,8 +95,9 @@ public class HearthstoneAnchorBlock extends Block implements EntityBlock {
 				sp.displayClientMessage(Component.translatable("message.embercraft.hearthstone_missing"), true);
 				return ItemInteractionResult.FAIL;
 			}
-			HearthstoneChannelHandler.startChannel(sp, channel, here, paired, hand);
-			return ItemInteractionResult.SUCCESS;
+			return HearthstoneChannelHandler.startChannel(sp, channel, here, paired, hand)
+				? ItemInteractionResult.SUCCESS
+				: ItemInteractionResult.FAIL;
 		}
 
 		return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;

@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -60,6 +61,14 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 		builder.add(LIT);
+	}
+
+	@Override
+	public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+		super.setPlacedBy(level, pos, state, placer, stack);
+		if (!level.isClientSide && state.getValue(LIT) && level instanceof ServerLevel sl) {
+			tryUnlockAshenSanctum(sl, pos, placer instanceof ServerPlayer sp ? sp : null);
+		}
 	}
 
 	@Nullable
@@ -312,6 +321,9 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 	}
 
 	public static EmberSovereignEntity summonEmberSovereign(ServerLevel level, BlockPos pos, @Nullable Player summoner) {
+		if (level.getDifficulty() == Difficulty.PEACEFUL) {
+			return null;
+		}
 		EmberSovereignEntity boss = ModEntities.EMBER_SOVEREIGN.create(level);
 		if (boss == null) {
 			return null;
@@ -387,7 +399,12 @@ public class EmberBrazierBlock extends Block implements EntityBlock {
 			}
 			if (removed > 0) {
 				level.playSound(null, vaultCenter, ModSounds.SANCTUM_UNLOCK, SoundSource.BLOCKS, 1.4F, 1.0F);
-				if (actor != null) {
+				AABB notifyBox = new AABB(vaultCenter).inflate(12.0);
+				List<ServerPlayer> nearby = level.getEntitiesOfClass(ServerPlayer.class, notifyBox, p -> p.isAlive() && !p.isSpectator());
+				for (ServerPlayer sp : nearby) {
+					ModCriteria.trigger(sp, ModCriteria.EVENT_ASHEN_SANCTUM);
+				}
+				if (actor != null && !nearby.contains(actor)) {
 					ModCriteria.trigger(actor, ModCriteria.EVENT_ASHEN_SANCTUM);
 				}
 				return true;

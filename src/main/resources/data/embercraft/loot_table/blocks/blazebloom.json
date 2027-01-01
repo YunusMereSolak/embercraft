@@ -8,23 +8,10 @@
           "type": "minecraft:item",
           "name": "embercraft:blazebloom"
         }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
+      ],
+      "conditions": [
         {
-          "type": "minecraft:item",
-          "name": "embercraft:blazebloom_pollen",
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "min": 1,
-                "max": 2
-              }
-            }
-          ]
+          "condition": "minecraft:survives_explosion"
         }
       ]
     }

@@ -3,11 +3,14 @@ package com.embercraft.event;
 import com.embercraft.block.ModBlocks;
 import com.embercraft.block.ScorchedFarmlandBlock;
 import com.embercraft.item.ModItems;
+import com.embercraft.registry.ModDataComponents;
 import com.embercraft.sound.ModSounds;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionResult;
@@ -27,13 +30,21 @@ public final class VolcanicFarmingHandler {
 
 	public static void register() {
 		UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+			if (player.isSpectator() || !player.mayBuild()) {
+				return InteractionResult.PASS;
+			}
 			BlockPos pos = hitResult.getBlockPos();
+			if (!level.mayInteract(player, pos)) {
+				return InteractionResult.PASS;
+			}
 			BlockState state = level.getBlockState(pos);
 			ItemStack stack = player.getItemInHand(hand);
 
 			boolean isVolcanic = state.is(Blocks.NETHERRACK) || state.is(Blocks.BASALT) || state.is(Blocks.BLACKSTONE);
 			boolean isHoe = stack.is(ItemTags.HOES);
-			boolean isCrystal = stack.is(ModItems.EMBER_CRYSTAL);
+			boolean isCrystal = stack.is(ModItems.EMBER_CRYSTAL)
+				&& !stack.has(DataComponents.CUSTOM_NAME)
+				&& !stack.has(ModDataComponents.HEARTHSTONE_LINK);
 
 			boolean canConvert = (isVolcanic && isHoe && ScorchedFarmlandBlock.isNearHeatSource(level, pos))
 				|| ((isVolcanic || state.is(Blocks.FARMLAND)) && isCrystal);
@@ -45,6 +56,9 @@ public final class VolcanicFarmingHandler {
 			}
 
 			if (!level.isClientSide && level instanceof ServerLevel sl) {
+				if (player instanceof ServerPlayer sp && sl.getServer().isUnderSpawnProtection(sl, pos, sp)) {
+					return InteractionResult.PASS;
+				}
 				int heat = ScorchedFarmlandBlock.isNearHeatSource(sl, pos) ? 7 : 3;
 				sl.setBlock(pos, ModBlocks.SCORCHED_FARMLAND.defaultBlockState().setValue(ScorchedFarmlandBlock.HEAT, heat), Block.UPDATE_ALL);
 				sl.playSound(null, pos, ModSounds.EMBER_CRUCIBLE_MELT, SoundSource.BLOCKS, 0.7F, 1.1F);

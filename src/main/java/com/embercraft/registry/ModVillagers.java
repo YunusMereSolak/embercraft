@@ -82,6 +82,9 @@ public final class ModVillagers {
 			factories.add((entity, random) -> new MerchantOffer(
 				new ItemCost(Items.EMERALD, 3), new ItemStack(ModItems.ASHBERRY, 4), 12, 4, 0.05F
 			));
+			factories.add((entity, random) -> new MerchantOffer(
+				new ItemCost(Items.EMERALD, 3), new ItemStack(com.embercraft.block.ModBlocks.BLAZEBLOOM, 2), 10, 4, 0.05F
+			));
 		});
 
 		// Level 3: Journeyman (includes Ashen Sanctum Explorer Map!)
@@ -127,23 +130,77 @@ public final class ModVillagers {
 		});
 	}
 
+	private static BlockPos resolveOverworldAnchor(ServerLevel level, BlockPos near) {
+		if (level.dimension() == net.minecraft.world.level.Level.NETHER) {
+			return new BlockPos(near.getX() * 8, 64, near.getZ() * 8);
+		}
+		if (level.dimension() == net.minecraft.world.level.Level.END) {
+			return new BlockPos(0, 64, 0);
+		}
+		return near;
+	}
+
+	private static boolean isLandNestBiome(ServerLevel overworld, BlockPos pos) {
+		var biome = overworld.getBiome(pos);
+		return !biome.is(net.minecraft.tags.BiomeTags.IS_OCEAN)
+			&& !biome.is(net.minecraft.tags.BiomeTags.IS_DEEP_OCEAN)
+			&& !biome.is(net.minecraft.tags.BiomeTags.IS_RIVER)
+			&& !biome.is(net.minecraft.world.level.biome.Biomes.MUSHROOM_FIELDS);
+	}
+
 	public static ItemStack createAshenSanctumMap(ServerLevel level, BlockPos near) {
-		int regX = Math.floorDiv(near.getX() >> 4, FireMechanics.ASHEN_SANCTUM_REGION_CHUNKS);
-		int regZ = Math.floorDiv(near.getZ() >> 4, FireMechanics.ASHEN_SANCTUM_REGION_CHUNKS);
-		int[] chunk = FireMechanics.computeAshenSanctumRegionChunk(level.getSeed(), regX, regZ);
-		BlockPos target = new BlockPos((chunk[0] << 4) + 8, -24, (chunk[1] << 4) + 8);
-		ItemStack map = MapItem.create(level, target.getX(), target.getZ(), (byte) 2, true, true);
+		ServerLevel overworld = level.getServer().overworld();
+		BlockPos ref = resolveOverworldAnchor(level, near);
+		int baseRegX = Math.floorDiv(ref.getX() >> 4, FireMechanics.ASHEN_SANCTUM_REGION_CHUNKS);
+		int baseRegZ = Math.floorDiv(ref.getZ() >> 4, FireMechanics.ASHEN_SANCTUM_REGION_CHUNKS);
+		BlockPos bestTarget = null;
+		double bestDistSq = Double.POSITIVE_INFINITY;
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				int[] chunk = FireMechanics.computeAshenSanctumRegionChunk(overworld.getSeed(), baseRegX + dx, baseRegZ + dz);
+				BlockPos cand = new BlockPos((chunk[0] << 4) + 8, -24, (chunk[1] << 4) + 8);
+				double dSq = cand.distSqr(ref);
+				if (dSq < bestDistSq) {
+					bestDistSq = dSq;
+					bestTarget = cand;
+				}
+			}
+		}
+		BlockPos target = bestTarget != null ? bestTarget : new BlockPos(8, -24, 8);
+		ItemStack map = MapItem.create(overworld, target.getX(), target.getZ(), (byte) 2, true, true);
+		MapItem.renderBiomePreviewMap(overworld, map);
 		MapItemSavedData.addTargetDecoration(map, target, "+", MapDecorationTypes.TARGET_X);
 		map.set(DataComponents.CUSTOM_NAME, Component.translatable("item.embercraft.ashen_sanctum_map"));
 		return map;
 	}
 
 	public static ItemStack createPhoenixNestHintMap(ServerLevel level, BlockPos near) {
-		int regX = Math.floorDiv(near.getX() >> 4, FireMechanics.PHOENIX_EGG_REGION_CHUNKS);
-		int regZ = Math.floorDiv(near.getZ() >> 4, FireMechanics.PHOENIX_EGG_REGION_CHUNKS);
-		int[] chunk = FireMechanics.computePhoenixEggRegionChunk(level.getSeed(), regX, regZ);
-		BlockPos target = new BlockPos((chunk[0] << 4) + 8, 70, (chunk[1] << 4) + 8);
-		ItemStack map = MapItem.create(level, target.getX(), target.getZ(), (byte) 3, true, true);
+		ServerLevel overworld = level.getServer().overworld();
+		BlockPos ref = resolveOverworldAnchor(level, near);
+		int baseRegX = Math.floorDiv(ref.getX() >> 4, FireMechanics.PHOENIX_EGG_REGION_CHUNKS);
+		int baseRegZ = Math.floorDiv(ref.getZ() >> 4, FireMechanics.PHOENIX_EGG_REGION_CHUNKS);
+		BlockPos bestLand = null;
+		double bestLandDistSq = Double.POSITIVE_INFINITY;
+		BlockPos bestAny = null;
+		double bestAnyDistSq = Double.POSITIVE_INFINITY;
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				int[] chunk = FireMechanics.computePhoenixEggRegionChunk(overworld.getSeed(), baseRegX + dx, baseRegZ + dz);
+				BlockPos cand = new BlockPos((chunk[0] << 4) + 8, 70, (chunk[1] << 4) + 8);
+				double dSq = cand.distSqr(ref);
+				if (dSq < bestAnyDistSq) {
+					bestAnyDistSq = dSq;
+					bestAny = cand;
+				}
+				if (isLandNestBiome(overworld, cand) && dSq < bestLandDistSq) {
+					bestLandDistSq = dSq;
+					bestLand = cand;
+				}
+			}
+		}
+		BlockPos target = bestLand != null ? bestLand : (bestAny != null ? bestAny : new BlockPos(8, 70, 8));
+		ItemStack map = MapItem.create(overworld, target.getX(), target.getZ(), (byte) 3, true, true);
+		MapItem.renderBiomePreviewMap(overworld, map);
 		MapItemSavedData.addTargetDecoration(map, target, "+", MapDecorationTypes.TARGET_X);
 		map.set(DataComponents.CUSTOM_NAME, Component.translatable("item.embercraft.phoenix_nest_map"));
 		return map;

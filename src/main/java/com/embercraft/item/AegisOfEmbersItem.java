@@ -49,7 +49,7 @@ public class AegisOfEmbersItem extends ShieldItem {
 
 	@Override
 	public boolean isValidRepairItem(ItemStack toRepair, ItemStack repair) {
-		return repair.is(ModItems.BLAZING_INGOT) || super.isValidRepairItem(toRepair, repair);
+		return repair.is(ModItems.BLAZING_INGOT);
 	}
 
 	@Override

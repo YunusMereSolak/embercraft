@@ -91,11 +91,19 @@ public class AshenSanctumFeature extends Feature<NoneFeatureConfiguration> {
 			level.setBlock(center.offset(c[0], 1, c[1]), unlitBrazier, 2);
 		}
 
-		// 2 Magma Vent traps under lava pads
-		level.setBlock(center.offset(0, -1, -3), Blocks.LAVA.defaultBlockState(), 2);
-		level.setBlock(center.offset(0, 0, -3), vent, 2);
-		level.setBlock(center.offset(0, -1, 3), Blocks.LAVA.defaultBlockState(), 2);
-		level.setBlock(center.offset(0, 0, 3), vent, 2);
+		// 2 Magma Vent traps under contained lava pads (encased so lava never leaks into caves below)
+		for (int zOff : new int[]{-3, 3}) {
+			BlockPos lavaPos = center.offset(0, -1, zOff);
+			BlockPos ventPos = center.offset(0, 0, zOff);
+			level.setBlock(lavaPos.below(), bricks, 2);
+			level.setBlock(lavaPos.north(), bricks, 2);
+			level.setBlock(lavaPos.south(), bricks, 2);
+			level.setBlock(lavaPos.east(), bricks, 2);
+			level.setBlock(lavaPos.west(), bricks, 2);
+			level.setBlock(lavaPos, Blocks.LAVA.defaultBlockState(), 2);
+			level.setBlock(ventPos, vent, 2);
+			level.scheduleTick(ventPos, ModBlocks.MAGMA_VENT, 40);
+		}
 
 		// Guarding Cinder Sentinel
 		CinderSentinelEntity sentinel = ModEntities.CINDER_SENTINEL.create(level.getLevel());

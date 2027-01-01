@@ -30,6 +30,7 @@ public final class ModPotions {
 	public static void register() {
 		FabricBrewingRecipeRegistryBuilder.BUILD.register(builder -> {
 			builder.addMix(Potions.FIRE_RESISTANCE, ModItems.EMBER_CRYSTAL, FIREBORN_POTION);
+			builder.addMix(Potions.LONG_FIRE_RESISTANCE, ModItems.EMBER_CRYSTAL, LONG_FIREBORN_POTION);
 			builder.addMix(FIREBORN_POTION, Items.REDSTONE, LONG_FIREBORN_POTION);
 		});
 		EmbercraftMod.LOGGER.debug("Registering Embercraft potions");

@@ -2,6 +2,11 @@ package com.embercraft.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.Level;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 public final class ClientAnimationState {
 	public static int charmRescueTicks;
@@ -16,9 +21,19 @@ public final class ClientAnimationState {
 	public static int aegisParryHeat;
 	public static int hearthstoneTicks;
 	public static int hearthstoneMaxTicks = 60;
-	public static final java.util.Set<Integer> SALAMANDER_SHOULDER_PLAYERS = new java.util.HashSet<>();
+	private static int hearthstoneStaleTicks;
+	public static int skiffBoostSendCooldown;
+	private static Level lastClientLevel;
+
+	public static final Set<UUID> SALAMANDER_SHOULDER_PLAYERS = new HashSet<>();
 
 	private ClientAnimationState() {
+	}
+
+	public static void setHearthstoneProgress(int ticks, int maxTicks) {
+		hearthstoneTicks = ticks;
+		hearthstoneMaxTicks = Math.max(1, maxTicks);
+		hearthstoneStaleTicks = 0;
 	}
 
 	public static void triggerCharmRescue(boolean eternal) {
@@ -65,8 +80,21 @@ public final class ClientAnimationState {
 	}
 
 	public static void tick() {
-		if (Minecraft.getInstance().isPaused()) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level != lastClientLevel) {
+			lastClientLevel = mc.level;
+			hearthstoneTicks = 0;
+			hearthstoneStaleTicks = 0;
+			aegisParryTicks = 0;
+			charmRescueTicks = 0;
+			phoenixFlashTicks = 0;
+		}
+		if (mc.isPaused()) {
 			return;
+		}
+		if (mc.player != null && !mc.player.isAlive()) {
+			hearthstoneTicks = 0;
+			hearthstoneStaleTicks = 0;
 		}
 		if (charmRescueTicks > 0) {
 			charmRescueTicks--;
@@ -76,6 +104,16 @@ public final class ClientAnimationState {
 		}
 		if (aegisParryTicks > 0) {
 			aegisParryTicks--;
+		}
+		if (skiffBoostSendCooldown > 0) {
+			skiffBoostSendCooldown--;
+		}
+		if (hearthstoneTicks > 0) {
+			hearthstoneStaleTicks++;
+			if (hearthstoneStaleTicks > 15) {
+				hearthstoneTicks = 0;
+				hearthstoneStaleTicks = 0;
+			}
 		}
 	}
 
@@ -87,6 +125,9 @@ public final class ClientAnimationState {
 		aegisParryTicks = 0;
 		aegisParryHeat = 0;
 		hearthstoneTicks = 0;
+		hearthstoneStaleTicks = 0;
+		skiffBoostSendCooldown = 0;
+		lastClientLevel = null;
 		SALAMANDER_SHOULDER_PLAYERS.clear();
 	}
 }

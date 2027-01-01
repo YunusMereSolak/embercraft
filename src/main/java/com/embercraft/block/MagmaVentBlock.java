@@ -10,6 +10,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -41,10 +43,20 @@ public class MagmaVentBlock extends Block {
 	}
 
 	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		boolean powered = context.getLevel().hasNeighborSignal(context.getClickedPos());
+		return this.defaultBlockState().setValue(POWERED, powered).setValue(ACTIVE, powered);
+	}
+
+	@Override
 	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
 		super.onPlace(state, level, pos, oldState, movedByPiston);
 		if (!level.isClientSide && !oldState.is(state.getBlock())) {
-			level.scheduleTick(pos, this, 40);
+			if (state.getValue(POWERED)) {
+				level.scheduleTick(pos, this, 1);
+			} else if (hasHeatSourceBelow(level, pos)) {
+				level.scheduleTick(pos, this, 40);
+			}
 		}
 	}
 
@@ -57,8 +69,19 @@ public class MagmaVentBlock extends Block {
 				if (powered && level instanceof ServerLevel sl) {
 					erupt(sl, pos);
 					level.scheduleTick(pos, this, 10);
+				} else if (!powered && hasHeatSourceBelow(level, pos)) {
+					level.scheduleTick(pos, this, 40);
 				}
+			} else if (!powered && hasHeatSourceBelow(level, pos) && !level.getBlockTicks().hasScheduledTick(pos, this)) {
+				level.scheduleTick(pos, this, 40);
 			}
+		}
+	}
+
+	@Override
+	protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+		if (!state.getValue(POWERED) && hasHeatSourceBelow(level, pos) && !level.getBlockTicks().hasScheduledTick(pos, this)) {
+			level.scheduleTick(pos, this, 10);
 		}
 	}
 
@@ -93,28 +116,40 @@ public class MagmaVentBlock extends Block {
 
 	public static void erupt(ServerLevel level, BlockPos pos) {
 		level.playSound(null, pos, ModSounds.MAGMA_VENT_ERUPT, SoundSource.BLOCKS, 0.9F, 0.95F + level.random.nextFloat() * 0.15F);
+		int maxHeight = 0;
+		for (int dy = 1; dy <= ERUPT_HEIGHT; dy++) {
+			if (level.getBlockState(pos.above(dy)).blocksMotion()) {
+				break;
+			}
+			maxHeight = dy;
+		}
+		if (maxHeight == 0) {
+			return;
+		}
 		double cx = pos.getX() + 0.5;
 		double cz = pos.getZ() + 0.5;
-		for (int dy = 1; dy <= ERUPT_HEIGHT; dy++) {
+		for (int dy = 1; dy <= maxHeight; dy++) {
 			level.sendParticles(ParticleTypes.FLAME, cx, pos.getY() + dy * 0.9, cz, 3, 0.22, 0.15, 0.22, 0.05);
 			level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, pos.getY() + dy * 0.9, cz, 1, 0.18, 0.15, 0.18, 0.03);
 		}
-		AABB column = new AABB(pos.getX(), pos.getY() + 0.8, pos.getZ(), pos.getX() + 1.0, pos.getY() + ERUPT_HEIGHT + 1.0, pos.getZ() + 1.0);
+		AABB column = new AABB(pos.getX(), pos.getY() + 0.8, pos.getZ(), pos.getX() + 1.0, pos.getY() + maxHeight + 1.0, pos.getZ() + 1.0);
 		List<Entity> entities = level.getEntities(null, column);
 		for (Entity entity : entities) {
-			if (entity instanceof LivingEntity livingCheck && !CombatSafety.isValidMobTarget(livingCheck)
-				&& !(livingCheck instanceof net.minecraft.world.entity.player.Player p && !p.isSpectator())) {
+			if (!(entity instanceof LivingEntity living)) {
 				continue;
 			}
-			if (!(entity instanceof LivingEntity)) {
+			if (living instanceof Player p && (p.isSpectator() || p.getAbilities().flying)) {
+				continue;
+			}
+			if (!(living instanceof Player) && !CombatSafety.isValidMobTarget(living)) {
 				continue;
 			}
 			// Lift upward smoothly (acts as vertical elevator)
-			entity.setDeltaMovement(entity.getDeltaMovement().x, Math.max(entity.getDeltaMovement().y, 0.78), entity.getDeltaMovement().z);
-			entity.fallDistance = 0.0F;
-			entity.hurtMarked = true;
-			if (entity instanceof LivingEntity living && !living.fireImmune() && !EmberArmorHandler.hasAnyEmberArmor(living)) {
-				if (!(living instanceof net.minecraft.world.entity.player.Player p && p.isCreative())) {
+			living.setDeltaMovement(living.getDeltaMovement().x, Math.max(living.getDeltaMovement().y, 0.78), living.getDeltaMovement().z);
+			living.fallDistance = 0.0F;
+			living.hurtMarked = true;
+			if (!living.fireImmune() && !EmberArmorHandler.hasAnyEmberArmor(living)) {
+				if (!(living instanceof Player p && p.isCreative())) {
 					living.igniteForSeconds(2.0F);
 					living.hurt(level.damageSources().hotFloor(), 1.5F);
 				}

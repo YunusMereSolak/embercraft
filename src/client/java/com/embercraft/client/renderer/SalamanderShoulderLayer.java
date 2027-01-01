@@ -32,12 +32,14 @@ public class SalamanderShoulderLayer extends RenderLayer<AbstractClientPlayer, P
 
 	@Override
 	public void render(PoseStack poseStack, MultiBufferSource buffers, int packedLight, AbstractClientPlayer player, float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-		if (!ClientAnimationState.SALAMANDER_SHOULDER_PLAYERS.contains(player.getId())) {
+		if (!ClientAnimationState.SALAMANDER_SHOULDER_PLAYERS.contains(player.getUUID())) {
 			return;
 		}
 		poseStack.pushPose();
-		poseStack.translate(-0.4, player.isCrouching() ? -1.1 : -1.3, 0.0);
+		this.getParentModel().body.translateAndRotate(poseStack);
+		poseStack.translate(-0.4, -1.2, 0.0);
 		poseStack.scale(0.8F, 0.8F, 0.8F);
+		this.model.setupShoulderPose(ageInTicks);
 		VertexConsumer vc = buffers.getBuffer(this.model.renderType(TEX));
 		this.model.renderToBuffer(poseStack, vc, packedLight, OverlayTexture.NO_OVERLAY);
 		VertexConsumer glowVc = buffers.getBuffer(RenderType.eyes(GLOW));

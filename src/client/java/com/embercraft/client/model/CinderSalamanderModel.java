@@ -94,6 +94,10 @@ public class CinderSalamanderModel extends HierarchicalModel<CinderSalamanderEnt
 
 		if (sitting) {
 			this.body.y = 22.0F;
+			this.legFL.xRot = -0.65F;
+			this.legFR.xRot = -0.65F;
+			this.legBL.xRot = -0.65F;
+			this.legBR.xRot = -0.65F;
 			this.tail1.yRot = 0.55F + Mth.sin(ageInTicks * 0.08F) * 0.08F;
 			this.tail2.yRot = 0.65F;
 			this.tailTip.yRot = 0.55F;
@@ -108,5 +112,18 @@ public class CinderSalamanderModel extends HierarchicalModel<CinderSalamanderEnt
 			this.tail2.yRot = wag * 1.25F;
 			this.tailTip.yRot = wag * 1.5F;
 		}
+	}
+
+	public void setupShoulderPose(float ageInTicks) {
+		this.root().getAllParts().forEach(ModelPart::resetPose);
+		this.body.y = 22.0F;
+		this.head.xRot = Mth.sin(ageInTicks * 0.1F) * 0.08F;
+		this.legFL.xRot = -0.7F;
+		this.legFR.xRot = -0.7F;
+		this.legBL.xRot = -0.7F;
+		this.legBR.xRot = -0.7F;
+		this.tail1.yRot = 0.65F + Mth.sin(ageInTicks * 0.08F) * 0.06F;
+		this.tail2.yRot = 0.72F;
+		this.tailTip.yRot = 0.65F;
 	}
 }

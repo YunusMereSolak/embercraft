@@ -3,12 +3,15 @@ package com.embercraft.network;
 import com.embercraft.EmbercraftMod;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+
+import java.util.UUID;
 
 public final class ModNetworking {
 	private ModNetworking() {
@@ -23,8 +26,10 @@ public final class ModNetworking {
 		PayloadTypeRegistry.playC2S().register(SkiffBoostPayload.TYPE, SkiffBoostPayload.STREAM_CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(SkiffBoostPayload.TYPE, (payload, context) ->
 			context.server().execute(() -> {
-				if (context.player().getVehicle() instanceof com.embercraft.entity.EmberSkiffEntity skiff
-					&& skiff.getFirstPassenger() == context.player()) {
+				ServerPlayer sp = context.player();
+				if (sp.isAlive() && !sp.isSpectator()
+					&& sp.getVehicle() instanceof com.embercraft.entity.EmberSkiffEntity skiff
+					&& skiff.getControllingPassenger() == sp) {
 					skiff.triggerBoost();
 				}
 			})
@@ -43,12 +48,18 @@ public final class ModNetworking {
 		}
 	}
 
-	public static void sendSalamanderShoulder(ServerLevel level, int playerId, boolean perched) {
-		SalamanderShoulderPayload payload = new SalamanderShoulderPayload(playerId, perched);
-		for (ServerPlayer player : level.players()) {
+	public static void sendSalamanderShoulderToAll(net.minecraft.server.MinecraftServer server, UUID playerUuid, boolean perched) {
+		SalamanderShoulderPayload payload = new SalamanderShoulderPayload(playerUuid, perched);
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (ServerPlayNetworking.canSend(player, SalamanderShoulderPayload.TYPE)) {
 				ServerPlayNetworking.send(player, payload);
 			}
+		}
+	}
+
+	public static void sendSalamanderShoulderToPlayer(ServerPlayer recipient, UUID ownerUuid, boolean perched) {
+		if (ServerPlayNetworking.canSend(recipient, SalamanderShoulderPayload.TYPE)) {
+			ServerPlayNetworking.send(recipient, new SalamanderShoulderPayload(ownerUuid, perched));
 		}
 	}
 
@@ -139,13 +150,13 @@ public final class ModNetworking {
 		}
 	}
 
-	public record SalamanderShoulderPayload(int playerId, boolean perched) implements CustomPacketPayload {
+	public record SalamanderShoulderPayload(UUID playerUuid, boolean perched) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<SalamanderShoulderPayload> TYPE =
 			new CustomPacketPayload.Type<>(EmbercraftMod.id("salamander_shoulder"));
 
 		public static final StreamCodec<RegistryFriendlyByteBuf, SalamanderShoulderPayload> STREAM_CODEC =
 			StreamCodec.composite(
-				ByteBufCodecs.VAR_INT, SalamanderShoulderPayload::playerId,
+				UUIDUtil.STREAM_CODEC, SalamanderShoulderPayload::playerUuid,
 				ByteBufCodecs.BOOL, SalamanderShoulderPayload::perched,
 				SalamanderShoulderPayload::new
 			);

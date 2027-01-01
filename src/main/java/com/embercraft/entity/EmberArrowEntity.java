@@ -52,30 +52,30 @@ public class EmberArrowEntity extends AbstractArrow {
 	}
 
 	@Override
-	protected void onHitEntity(EntityHitResult result) {
-		LivingEntity attacker = this.getOwner() instanceof LivingEntity living ? living : null;
-		boolean isEnderman = result.getEntity().getType() == EntityType.ENDERMAN;
-		var arrowSource = this.damageSources().arrow(this, this.getOwner());
-		boolean blocked = result.getEntity() instanceof LivingEntity living
-			&& living.isDamageSourceBlocked(arrowSource);
-		boolean invulnerable = result.getEntity().isInvulnerableTo(arrowSource)
-			|| (result.getEntity() instanceof PhoenixEntity phoenix
-				&& (phoenix.isEmerging() || phoenix.isRebirthing() || phoenix.isSafePerched()));
-		boolean canHitTarget = !(result.getEntity() instanceof LivingEntity living)
-			|| CombatSafety.canHarmTarget(attacker, living);
-		boolean soulfire = this.getWeaponItem() != null && com.embercraft.event.SoulfireHandler.isSoulfireInfused(this.getWeaponItem());
-		super.onHitEntity(result);
-		if (!isEnderman && !blocked && !invulnerable && canHitTarget
-			&& !this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
-			if (soulfire && result.getEntity() instanceof LivingEntity targetLiving) {
-				com.embercraft.event.SoulfireHandler.applySoulBurn(serverLevel, targetLiving, attacker);
-			} else {
-				result.getEntity().igniteForSeconds(FireMechanics.EMBER_ARROW_IGNITE_SECONDS);
-			}
-			if (this.isCritArrow()) {
-				triggerSparkBurst(serverLevel, result.getLocation(), FireMechanics.EMBER_ARROW_BURST_RADIUS, 2.5F);
-			}
+	protected void doPostHurtEffects(LivingEntity target) {
+		super.doPostHurtEffects(target);
+		if (this.level().isClientSide || !(this.level() instanceof ServerLevel serverLevel)) {
+			return;
 		}
+		LivingEntity attacker = this.getOwner() instanceof LivingEntity living ? living : null;
+		boolean soulfire = this.getWeaponItem() != null && com.embercraft.event.SoulfireHandler.isSoulfireInfused(this.getWeaponItem());
+		if (soulfire) {
+			com.embercraft.event.SoulfireHandler.applySoulBurn(serverLevel, target, attacker);
+		} else {
+			target.igniteForSeconds(FireMechanics.EMBER_ARROW_IGNITE_SECONDS);
+		}
+		if (this.isCritArrow()) {
+			triggerSparkBurst(serverLevel, target.position().add(0.0, target.getBbHeight() * 0.5, 0.0), FireMechanics.EMBER_ARROW_BURST_RADIUS, 2.5F);
+		}
+	}
+
+	@Override
+	protected void onHitEntity(EntityHitResult result) {
+		if (result.getEntity().getType() == EntityType.ENDERMAN) {
+			super.onHitEntity(result);
+			return;
+		}
+		super.onHitEntity(result);
 	}
 
 	public void triggerBlockHit(BlockHitResult result) {
@@ -124,6 +124,9 @@ public class EmberArrowEntity extends AbstractArrow {
 		for (LivingEntity entity : entities) {
 			if (entity.position().distanceToSqr(center) <= radius * radius) {
 				entity.igniteForSeconds(3.0F);
+				if (owner instanceof net.minecraft.world.entity.player.Player p) {
+					entity.setLastHurtByPlayer(p);
+				}
 				entity.hurt(level.damageSources().onFire(), damage);
 			}
 		}

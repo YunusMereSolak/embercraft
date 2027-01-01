@@ -48,6 +48,6 @@ public class PhoenixLightBlock extends Block {
 				return;
 			}
 		}
-		level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
 	}
 }

@@ -38,12 +38,20 @@ public class ScorchedFarmlandBlock extends Block {
 	}
 
 	@Override
+	protected boolean useShapeForLightOcclusion(BlockState state) {
+		return true;
+	}
+
+	@Override
 	protected boolean isRandomlyTicking(BlockState state) {
 		return true;
 	}
 
 	public static boolean isNearHeatSource(Level level, BlockPos pos) {
 		for (BlockPos check : BlockPos.betweenClosed(pos.offset(-4, -1, -4), pos.offset(4, 1, 4))) {
+			if (!level.isLoaded(check)) {
+				continue;
+			}
 			BlockState st = level.getBlockState(check);
 			if (st.is(Blocks.LAVA) || st.is(ModBlocks.BLAZING_BLOCK)
 				|| (st.is(ModBlocks.EMBER_BRAZIER) && st.getValue(EmberBrazierBlock.LIT))) {

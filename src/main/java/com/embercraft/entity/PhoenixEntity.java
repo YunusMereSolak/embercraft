@@ -104,6 +104,8 @@ public class PhoenixEntity extends Monster {
 	private int flapSoundCooldown = 16;
 	private double orbitAngle;
 	private int perchSeekTicks;
+	private int perchRescanCooldown;
+	private boolean perchUsedCloseFallback;
 	@Nullable
 	private Vec3 perchTarget;
 	private double emergeBaseX;
@@ -332,6 +334,9 @@ public class PhoenixEntity extends Monster {
 			for (ServerPlayer player : nearby) {
 				ModCriteria.trigger(player, ModCriteria.EVENT_SLAY_PHOENIX);
 			}
+			if (source.getEntity() instanceof ServerPlayer killer && !killer.isSpectator() && !nearby.contains(killer)) {
+				ModCriteria.trigger(killer, ModCriteria.EVENT_SLAY_PHOENIX);
+			}
 		}
 	}
 
@@ -498,15 +503,17 @@ public class PhoenixEntity extends Monster {
 	}
 
 	private List<Player> collectActivePlayers(ServerLevel level) {
+		double maxRange = 192.0;
+		double maxRangeSq = maxRange * maxRange;
 		java.util.LinkedHashMap<java.util.UUID, Player> map = new java.util.LinkedHashMap<>();
 		for (ServerPlayer sp : level.players()) {
-			if (sp.isAlive() && !sp.isCreative() && !sp.isSpectator()) {
+			if (sp.isAlive() && !sp.isCreative() && !sp.isSpectator() && this.distanceToSqr(sp) <= maxRangeSq) {
 				map.put(sp.getUUID(), sp);
 			}
 		}
 		for (Player p : level.getEntitiesOfClass(
 			Player.class,
-			this.getBoundingBox().inflate(256.0),
+			this.getBoundingBox().inflate(maxRange),
 			pl -> pl.isAlive() && !pl.isCreative() && !pl.isSpectator()
 		)) {
 			map.putIfAbsent(p.getUUID(), p);
@@ -516,18 +523,28 @@ public class PhoenixEntity extends Monster {
 
 	@Nullable
 	private Player findExposedTarget(ServerLevel level) {
-		// Unrestricted range across the loaded dimension (never leashed to spawn point!)
-		// Supports both real ServerPlayers (level.players()) and mock GameTest Players.
+		// Engagement radius (192 blocks, zero spawn leash) prevents abandoning a live fight for a player 5000 blocks away
+		// while preserving long-range 120+ block pursuit!
+		List<Player> exposed = collectActivePlayers(level).stream()
+			.filter(p -> !isPlayerEnclosed(level, p))
+			.toList();
+		if (exposed.isEmpty()) {
+			return null;
+		}
+		Player nearest = exposed.stream()
+			.min(Comparator.comparingDouble(this::distanceToSqr))
+			.orElse(null);
 		LivingEntity current = this.getTarget();
 		if (current instanceof Player cp && cp.level() == level
 			&& cp.isAlive() && !cp.isCreative() && !cp.isSpectator()
+			&& this.distanceToSqr(cp) <= 192.0 * 192.0
 			&& !isPlayerEnclosed(level, cp)) {
+			if (nearest != null && nearest != cp && this.distanceToSqr(nearest) < this.distanceToSqr(cp) * 0.42) {
+				return nearest;
+			}
 			return cp;
 		}
-		return collectActivePlayers(level).stream()
-			.filter(p -> !isPlayerEnclosed(level, p))
-			.min(Comparator.comparingDouble(this::distanceToSqr))
-			.orElse(null);
+		return nearest;
 	}
 
 	/**
@@ -555,6 +572,7 @@ public class PhoenixEntity extends Monster {
 		double bestDistantGroundSq = Double.POSITIVE_INFINITY;
 		Vec3 bestGround = null;
 		double bestGroundSq = Double.POSITIVE_INFINITY;
+		this.perchUsedCloseFallback = false;
 
 		BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
 		// Step by 1 inside 16 blocks for exact tree/cactus/ice detection, step by 2 beyond for fast server tick
@@ -634,12 +652,21 @@ public class PhoenixEntity extends Monster {
 		if (kind == null) {
 			return null;
 		}
-		return switch (kind) {
+		Vec3 chosen = switch (kind) {
 			case TREE -> bestTree;
 			case CACTUS -> bestCactus;
 			case ICE_SPIKE -> bestIce;
 			case SOLID_GROUND -> chosenGround;
 		};
+		if (chosen != null && !survivalPlayers.isEmpty()) {
+			boolean anyClose = survivalPlayers.stream().anyMatch(p -> {
+				double dx = p.getX() - chosen.x;
+				double dz = p.getZ() - chosen.z;
+				return (dx * dx + dz * dz) < 144.0;
+			});
+			this.perchUsedCloseFallback = anyClose;
+		}
+		return chosen;
 	}
 
 	private boolean canOccupyPerch(ServerLevel level, Vec3 pos) {
@@ -649,6 +676,9 @@ public class PhoenixEntity extends Monster {
 
 	private boolean hasValidPerchSupport(ServerLevel level, Vec3 pos) {
 		BlockPos below = BlockPos.containing(pos.x, pos.y - 0.15, pos.z);
+		if (!level.isLoaded(below)) {
+			return false;
+		}
 		BlockState state = level.getBlockState(below);
 		return !state.isAir() && !state.is(Blocks.BARRIER) && state.getFluidState().isEmpty() && state.blocksMotion();
 	}
@@ -1098,11 +1128,21 @@ public class PhoenixEntity extends Monster {
 		this.entityData.set(BANK_ANGLE, 0.0F);
 
 		if (this.perchTarget == null) {
+			if (this.perchRescanCooldown > 0) {
+				this.perchRescanCooldown--;
+				this.orbitAngle += 0.05;
+				Vec3 sweep = new Vec3(Math.cos(this.orbitAngle) * 0.35, 0.0, Math.sin(this.orbitAngle) * 0.35);
+				Vec3 safeVel = steerClearOfBlocks(level, sweep, 2.0);
+				this.setDeltaMovement(this.getDeltaMovement().lerp(safeVel, 0.2));
+				faceDirection(safeVel);
+				return;
+			}
 			this.perchTarget = findNaturalPerch(level);
 			this.perchSeekTicks = 0;
 			this.entityData.set(ATTACK_STATE, ATTACK_SEEKING_PERCH);
 			if (this.perchTarget == null) {
-				// No solid perch in range yet (e.g. over open ocean): keep gliding forward in a wide sweep until land appears
+				this.perchRescanCooldown = 40;
+				// No solid perch in range yet (e.g. over open ocean): keep gliding forward smoothly until rescan
 				this.orbitAngle += 0.05;
 				Vec3 sweep = new Vec3(Math.cos(this.orbitAngle) * 0.35, 0.0, Math.sin(this.orbitAngle) * 0.35);
 				Vec3 safeVel = steerClearOfBlocks(level, sweep, 2.0);
@@ -1118,28 +1158,31 @@ public class PhoenixEntity extends Monster {
 				this.takeOffFromPerch();
 				return;
 			}
-			// If an enclosed Survival player gets too close (within 12 blocks), relocate to another real perch
-			List<Player> closePlayers = level.getEntitiesOfClass(
-				Player.class,
-				this.getBoundingBox().inflate(12.0),
-				p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
-			);
-			boolean tooClose = false;
-			for (Player cp : closePlayers) {
-				double dx = cp.getX() - this.getX();
-				double dz = cp.getZ() - this.getZ();
-				if (dx * dx + dz * dz < 144.0) {
-					tooClose = true;
-					break;
+			// If an enclosed Survival player gets too close (within 12 blocks), relocate only when this wasn't the sole close fallback
+			if (!this.perchUsedCloseFallback) {
+				List<Player> closePlayers = level.getEntitiesOfClass(
+					Player.class,
+					this.getBoundingBox().inflate(12.0),
+					p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+				);
+				boolean tooClose = false;
+				for (Player cp : closePlayers) {
+					double dx = cp.getX() - this.getX();
+					double dz = cp.getZ() - this.getZ();
+					if (dx * dx + dz * dz < 144.0) {
+						tooClose = true;
+						break;
+					}
 				}
-			}
-			if (tooClose) {
-				this.perchTarget = null;
-				this.perchSeekTicks = 0;
-				this.entityData.set(ATTACK_STATE, ATTACK_SEEKING_PERCH);
-				this.setDeltaMovement(0.0, 0.4, 0.0);
-				this.playSound(ModSounds.PHOENIX_FLAP, 0.85F, 1.05F);
-				return;
+				if (tooClose) {
+					this.perchTarget = null;
+					this.perchSeekTicks = 0;
+					this.perchRescanCooldown = 20;
+					this.entityData.set(ATTACK_STATE, ATTACK_SEEKING_PERCH);
+					this.setDeltaMovement(0.0, 0.4, 0.0);
+					this.playSound(ModSounds.PHOENIX_FLAP, 0.85F, 1.05F);
+					return;
+				}
 			}
 			this.setDeltaMovement(Vec3.ZERO);
 			if (nearestAny != null) {
@@ -1153,6 +1196,7 @@ public class PhoenixEntity extends Monster {
 			this.perchTarget = findNaturalPerch(level);
 			this.perchSeekTicks = 0;
 			if (this.perchTarget == null) {
+				this.perchRescanCooldown = 40;
 				return;
 			}
 		}
@@ -1161,7 +1205,8 @@ public class PhoenixEntity extends Monster {
 		Vec3 toPerch = this.perchTarget.subtract(this.position());
 		if (toPerch.lengthSqr() <= 1.44
 			&& canSafelyOccupy(level, this.perchTarget)
-			&& hasValidPerchSupport(level, this.perchTarget)) {
+			&& hasValidPerchSupport(level, this.perchTarget)
+			&& hasClearLineOfFlight(level, this.position(), this.perchTarget)) {
 			this.setPos(this.perchTarget.x, this.perchTarget.y, this.perchTarget.z);
 			this.setDeltaMovement(Vec3.ZERO);
 			this.perchSeekTicks = 0;
@@ -1345,8 +1390,10 @@ public class PhoenixEntity extends Monster {
 				e -> e != this && !this.isAlliedTo(e) && CombatSafety.isValidMobTarget(e)
 			);
 			for (LivingEntity e : victims) {
-				e.igniteForSeconds(4.0F);
-				e.hurt(level.damageSources().onFire(), this.isReborn() ? 5.5F : 4.0F);
+				if (e.position().distanceToSqr(this.position()) <= radius * radius) {
+					e.igniteForSeconds(4.0F);
+					e.hurt(level.damageSources().mobAttack(this), this.isReborn() ? 5.5F : 4.0F);
+				}
 			}
 		}
 	}

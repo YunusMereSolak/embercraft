@@ -95,6 +95,9 @@ public class EmberPoolEntity extends Entity {
 					double dz = entity.getZ() - this.getZ();
 					if (dx * dx + dz * dz <= radius * radius) {
 						entity.igniteForSeconds(3.0F);
+						if (resolvedOwner instanceof net.minecraft.world.entity.player.Player p) {
+							entity.setLastHurtByPlayer(p);
+						}
 						entity.hurt(serverLevel.damageSources().onFire(), FireMechanics.EMBER_FLASK_TICK_DAMAGE);
 						entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0));
 					}
@@ -114,6 +117,8 @@ public class EmberPoolEntity extends Entity {
 		}
 		if (tag.hasUUID("Owner")) {
 			this.ownerUuid = tag.getUUID("Owner");
+		} else {
+			this.ownerUuid = null;
 		}
 	}
 

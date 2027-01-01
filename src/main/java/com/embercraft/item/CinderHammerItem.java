@@ -36,7 +36,17 @@ public class CinderHammerItem extends PickaxeItem {
 		if (!attacker.level().isClientSide && CombatSafety.canHarmTarget(attacker, target)) {
 			target.igniteForSeconds(3.0F);
 			if (attacker.level() instanceof ServerLevel serverLevel && attacker.fallDistance > 1.5F) {
-				triggerShockwave(serverLevel, attacker, target.position());
+				if (attacker instanceof Player player) {
+					if (!player.getCooldowns().isOnCooldown(this)) {
+						triggerShockwave(serverLevel, player, target.position());
+						player.getCooldowns().addCooldown(this, Math.max(60, FireMechanics.HAMMER_COOLDOWN_TICKS - 40));
+						if (!player.getAbilities().instabuild) {
+							stack.hurtAndBreak(2, player, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+						}
+					}
+				} else {
+					triggerShockwave(serverLevel, attacker, target.position());
+				}
 			}
 		}
 		return super.hurtEnemy(stack, target, attacker);

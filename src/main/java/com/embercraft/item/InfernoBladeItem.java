@@ -101,6 +101,7 @@ public class InfernoBladeItem extends SwordItem {
 			if (FireMechanics.isWithinFlameCone(origin, look, targetCenter, range, FireMechanics.FLAME_WAVE_MIN_DOT)) {
 				target.igniteForSeconds(soulfire ? FireMechanics.FLAME_WAVE_IGNITE_SECONDS * 0.75F : FireMechanics.FLAME_WAVE_IGNITE_SECONDS);
 				if (soulfire) {
+					target.hurt(level.damageSources().indirectMagic(player, player), 4.0F);
 					SoulfireHandler.applySoulBurn(level, target, player);
 				} else {
 					target.hurt(level.damageSources().playerAttack(player), FireMechanics.FLAME_WAVE_DAMAGE);
@@ -136,6 +137,9 @@ public class InfernoBladeItem extends SwordItem {
 
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+		if (SoulfireHandler.isSoulfireInfused(stack)) {
+			tooltipComponents.add(Component.translatable("tooltip.embercraft.soulfire_infused").withStyle(ChatFormatting.AQUA));
+		}
 		tooltipComponents.add(Component.translatable("tooltip.embercraft.inferno_blade.1").withStyle(ChatFormatting.GOLD));
 		tooltipComponents.add(Component.translatable("tooltip.embercraft.inferno_blade.2").withStyle(ChatFormatting.RED));
 	}

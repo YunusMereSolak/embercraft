@@ -81,6 +81,9 @@ public class EmberGauntletItem extends Item {
 		if (player.getCooldowns().isOnCooldown(this) || currentCharge <= 0) {
 			return InteractionResultHolder.fail(stack);
 		}
+		if (player.isPassenger()) {
+			return InteractionResultHolder.pass(stack);
+		}
 
 		if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
 			performDash(serverLevel, player, stack);
